@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <!-- Light and fast on every device: no blur, no moving background, no heavy shadows. -->
-<script>document.documentElement.classList.add('lite');</script>
+<script>document.documentElement.classList.add('lite');try{if(window.top!==window)document.documentElement.classList.add('embedded')}catch(e){document.documentElement.classList.add('embedded')}</script>
 <style>
 html{-webkit-tap-highlight-color:transparent}
 a,button,input,select,textarea,label,[data-a],[data-action]{touch-action:manipulation}
@@ -18,6 +18,14 @@ html.lite *:not(:focus):not(:focus-visible),html.lite *::before,html.lite *::aft
 html.lite *,html.lite *::before,html.lite *::after{transition-duration:.08s!important;will-change:auto!important}
 html.lite .float-obj{filter:none!important;will-change:auto!important}
 html.lite *{scroll-behavior:auto!important}
+/* Inside the one website the top bar above already shows the name and sign-out,
+   so this app shows only its own tabs: one header, not two. */
+html.embedded .topbar .brand,html.embedded .burger-btn,html.embedded .admin-btn,html.embedded .signed-in{display:none!important}
+html.embedded .topbar-inner{padding:6px 8px!important;justify-content:flex-start!important}
+html.embedded .topbar-inner>div{flex:1 1 auto;min-width:0;width:100%}
+html.embedded .tabs{display:flex!important;width:100%;max-width:100%!important;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+html.embedded .tabs::-webkit-scrollbar{display:none}
+html.embedded .tabs .tab{flex:1 0 auto;white-space:nowrap;justify-content:center}
 </style>
 <meta charset="utf-8"/>
 <meta content="width=device-width, initial-scale=1.0" name="viewport"/>

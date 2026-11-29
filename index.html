@@ -122,7 +122,19 @@ tr:last-child td{border-bottom:0}
 .modal{position:fixed;inset:0;z-index:40;background:rgba(15,23,42,.45);backdrop-filter:blur(4px);display:grid;place-items:center;padding:16px}
 .sheet{background:var(--bg);border-radius:22px;padding:22px;width:min(96vw,460px);max-height:92vh;overflow:auto}
 .sheet img.full{max-width:100%;border-radius:12px;display:block}
-@media(max-width:640px){.who,.brand span{display:none}}
+.more{display:none;font-size:18px;line-height:1;padding:7px 12px}
+.menu{position:absolute;right:8px;top:calc(var(--bar) - 2px);z-index:30;background:#fff;border:1px solid var(--border-strong);border-radius:14px;padding:6px;min-width:190px;display:flex;flex-direction:column}
+.menu[hidden]{display:none}
+.menu .mwho{font-size:12px;color:var(--text-dim);padding:8px 12px 6px}
+.menu a,.menu button{display:block;text-align:left;padding:12px;border-radius:10px;font-weight:600;font-size:15px;color:var(--text);text-decoration:none}
+.menu a:active,.menu button:active{background:var(--surface-3)}
+@media(max-width:700px){
+  .top{gap:6px;padding:0 8px}
+  .who,.brand span,.top>a.link,.top>button.link:not(.more){display:none}
+  .more{display:inline-flex}
+  .nav{gap:2px}
+  .nav button{flex:1 1 0;padding:9px 4px;font-size:14px;text-align:center;white-space:nowrap}
+}
 </style>
 </head>
 <body>
@@ -158,6 +170,9 @@ const S = { user:null, role:null, name:'', tab:'sessions', loaded:{}, err:'', bu
 const isOwner = () => S.role === 'owner';
 const app = document.getElementById('app');
 
+/* The small menu on phones (Booking page, Sign out). */
+document.addEventListener('click', e => { const m = document.getElementById('menu'); if (!m) return;
+  if (e.target.closest('#moreBtn')) m.hidden = !m.hidden; else if (!e.target.closest('#menu') || e.target.closest('a')) m.hidden = true; });
 /* ------------------------------------------------------------ sign in */
 function gate(){
   app.innerHTML = `<div class="gate"><form class="glass" id="login">
@@ -191,7 +206,10 @@ function shell(){
     <div class="nav" id="nav"></div>
     <span class="who">${esc(S.name)} · ${esc(S.role)}</span>
     <a class="link" href="./book/" target="_blank" rel="noopener">Booking page ↗</a>
-    <button class="link" data-a="out">Sign out</button></div>
+    <button class="link" data-a="out">Sign out</button>
+    <button class="link more" id="moreBtn" aria-label="Menu">\u22EE</button>
+    <div class="menu" id="menu" hidden><div class="mwho">${esc(S.name)} · ${esc(S.role)}</div>
+      <a href="./book/" target="_blank" rel="noopener">Booking page ↗</a><button data-a="out">Sign out</button></div></div>
    <div class="pane" id="p-sessions"></div><div class="pane" id="p-snacks"></div><div class="pane" id="p-bookings"><div class="page" id="bk"></div></div>
    <div id="modal"></div>`;
   show(S.tab);

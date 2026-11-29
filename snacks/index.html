@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <!-- Light and fast on every device: no blur, no moving background, no heavy shadows. -->
-<script>document.documentElement.classList.add('lite');</script>
+<script>document.documentElement.classList.add('lite');try{if(window.top!==window)document.documentElement.classList.add('embedded')}catch(e){document.documentElement.classList.add('embedded')}</script>
 <style>
 html{-webkit-tap-highlight-color:transparent}
 a,button,input,select,textarea,label,[data-a],[data-action]{touch-action:manipulation}
@@ -18,6 +18,12 @@ html.lite *:not(:focus):not(:focus-visible),html.lite *::before,html.lite *::aft
 html.lite *,html.lite *::before,html.lite *::after{transition-duration:.08s!important;will-change:auto!important}
 html.lite .float-obj{filter:none!important;will-change:auto!important}
 html.lite *{scroll-behavior:auto!important}
+/* Inside the one website: a thin status strip instead of a second header. */
+html.embedded header{padding:4px 12px!important;min-height:0!important}
+html.embedded header .h-title{font-size:0!important;line-height:1!important}
+html.embedded header .h-title small{font-size:11px!important}
+html.embedded header #roleBadge,html.embedded header #btnOut{display:none!important}
+html.embedded header .iconbtn{width:30px;height:30px;font-size:14px}
 </style>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">

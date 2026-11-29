@@ -1,15 +1,8 @@
 <!doctype html>
 <html lang="en">
 <head>
-<!-- Smooth on slow phones: weak devices get a lighter look (no blur, no moving background).
-     Decided from the phone's memory / cores, a data-saver setting, or a measured low frame rate. -->
-<script>(function(){try{var d=document.documentElement,k='gz_lite',s=localStorage.getItem(k),n=navigator;
-var low=(n.deviceMemory&&n.deviceMemory<=4)||(n.hardwareConcurrency&&n.hardwareConcurrency<=4)||(n.connection&&n.connection.saveData)||(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches);
-function on(){d.classList.add('lite');try{var f=document.querySelectorAll('iframe');for(var i=0;i<f.length;i++){try{f[i].contentDocument.documentElement.classList.add('lite')}catch(e){}}}catch(e){}}
-if(s==='1'||(s===null&&low)){d.classList.add('lite')}
-else if(s===null&&window.top===window){addEventListener('load',function(){setTimeout(function(){if(document.hidden)return;var c=0,t0=0;
-(function fr(t){if(!t0)t0=t;c++;if(t-t0<2000)requestAnimationFrame(fr);else if(c/((t-t0)/1000)<40){localStorage.setItem(k,'1');on()}})(performance.now())},2500)})}
-}catch(e){}})();</script>
+<!-- Light and fast on every device: no blur, no moving background, no heavy shadows. -->
+<script>document.documentElement.classList.add('lite');</script>
 <style>
 html{-webkit-tap-highlight-color:transparent}
 a,button,input,select,textarea,label,[data-a],[data-action]{touch-action:manipulation}
@@ -20,7 +13,9 @@ html.lite{--surface:rgba(255,255,255,.93)}
 html.lite .glass{background:rgba(255,255,255,.93)}
 html.lite .top,html.lite .bar{background:#e8eef5!important}
 html.lite .bg-mesh,html.lite .float-obj,html.lite .hz-hero-art,html.lite .hz-ticker{animation:none!important}
-html.lite .bg-objects,html.lite .hz-device-glow{display:none!important}
+html.lite .bg-objects,html.lite .hz-device-glow,html.lite .bg-mesh{display:none!important}
+html.lite *:not(:focus):not(:focus-visible),html.lite *::before,html.lite *::after{box-shadow:none!important;text-shadow:none!important}
+html.lite *,html.lite *::before,html.lite *::after{transition-duration:.08s!important;will-change:auto!important}
 html.lite .float-obj{filter:none!important;will-change:auto!important}
 html.lite *{scroll-behavior:auto!important}
 </style>

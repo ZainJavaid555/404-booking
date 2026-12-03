@@ -109,6 +109,11 @@ h2{font-family:'Bricolage Grotesque',sans-serif;font-size:26px;letter-spacing:-.
 .pop-slot{margin-top:12px;font-weight:700;font-size:17px;padding:10px;border-radius:12px;background:#fee2e2;color:#991b1b}
 .pop-keep{margin-top:12px;text-align:left;font-size:14.5px;line-height:1.45;padding:12px;border-radius:12px;background:#d1fae5;color:#065f46}
 .pop-keep .ur{color:#065f46}
+.pay{margin-top:14px;padding-top:14px;border-top:1px dashed var(--border-strong)}
+.pay-h{font-family:'JetBrains Mono',monospace;font-size:11px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--accent-strong);margin-bottom:6px}
+.pay .line b{font-size:16px}
+.pay-note{font-size:13.5px;color:var(--text-dim);margin-top:10px;line-height:1.45;padding:10px 12px;border-radius:12px;background:rgba(8,145,178,.08)}
+.pay-qr{display:block;width:100%;max-width:260px;height:auto;margin:8px auto 0;border-radius:14px;border:1px solid var(--border-strong);background:#fff}
 .prow{display:grid;grid-template-columns:1fr 1fr;gap:8px}@media(max-width:420px){.prow{grid-template-columns:1fr}}
 .field input:focus{border-color:var(--accent);box-shadow:0 0 0 4px rgba(8,145,178,.15)}
 .line{display:flex;justify-content:space-between;gap:14px;padding:11px 0;border-bottom:1px solid var(--border);font-size:14.5px}
@@ -234,6 +239,7 @@ function popup(){
     <button class="btn wide" data-a="popok" style="margin-top:16px">Pick another time \u2192</button>
   </div></div>`;
 }
+const PAY = { bank:'United Bank Limited (UBL)', account:'2431404084433', accountName:'Arslan Saeed', qrName:'404 GAMING ZONE', till:'770393851' };
 const head = () => `<header><div class="brand">404 <span>Gaming Zone</span></div><span class="tag">Build your own slot</span></header>`;
 function home(){
   const saved = savedBookings();
@@ -312,8 +318,20 @@ function builder(){
      </div>`;
   }
   if (st === 5) {
-    const acct = S.info.account_no ? `<div class="acct">${S.info.account_bank ? esc(S.info.account_bank) + '<br>' : ''}Account title: <b>${esc(S.info.account_title)}</b><br>Account number: <b>${esc(S.info.account_no)}</b></div>`
-                                   : `<div class="acct tiny">Payment account details will appear here. (Not set yet.)</div>`;
+    /* Where to send the money. Written into the page on purpose, not read from the
+       database, so nobody with a staff login can swap in a different account. */
+    const acct = `<div class="pay">
+      <div class="pay-h">Send to this account</div>
+      <div class="line"><span>Bank</span><b>${PAY.bank}</b></div>
+      <div class="line"><span>Account number</span><b class="mono">${PAY.account}</b></div>
+      <button class="btn ghost" data-a="copy" style="min-height:46px;margin-top:10px">${S.copied ? 'Copied \u2713' : 'Copy account number'}</button>
+      <div class="pay-note">Your bank app will show the name <b>${PAY.accountName}</b> for this account number. That is correct, it is our account.</div>
+      <div class="pay-h" style="margin-top:18px">Or scan this QR</div>
+      <img class="pay-qr" src="./pay-qr.jpg" alt="Payment QR code for 404 Gaming Zone" width="260" height="274" loading="lazy">
+      <div class="pay-note">The QR shows the name <b>${PAY.qrName}</b>. Till code: <b class="mono">${PAY.till}</b>.<br>Booking from this phone? Save the QR, then in your bank app choose "Scan QR" and pick it from your photos.</div>
+      <a class="btn ghost" href="./pay-qr.jpg" download="404-gaming-zone-qr.jpg" style="min-height:46px;margin-top:10px;text-decoration:none">Save QR to phone</a>
+      <span class="ur" style="margin-top:10px">Is account par paise bhejein, phir neeche screenshot lagaein.</span>
+    </div>`;
     body = `<h2>Pay and lock your slot</h2>
      <div class="field"><label for="f-name">Your name</label><input id="f-name" placeholder="Full name" autocomplete="name" value="${esc(s.name)}"></div>
      <div class="field"><label for="f-phone">WhatsApp number</label><input id="f-phone" inputmode="tel" placeholder="03XXXXXXXXX" autocomplete="tel" value="${esc(s.phone)}"></div>
@@ -462,6 +480,11 @@ document.addEventListener('click', async e => {
   const el = e.target.closest('[data-a]'); if (!el) return;
   const a = el.dataset.a, v = el.dataset.v, s = S.sel; keep();
   const y = window.scrollY, stay = ['hrs2','pl','full'].includes(a);
+  if (a === 'copy') {
+    try { await navigator.clipboard.writeText(PAY.account); }
+    catch (err) { const t = document.createElement('textarea'); t.value = PAY.account; document.body.appendChild(t); t.select(); try { document.execCommand('copy'); } catch (e2) {} t.remove(); }
+    S.copied = true; render(); setTimeout(() => { S.copied = false; if (S.view === 'build' && S.step === 5) { keep(); render(); } }, 2500); return;
+  }
   if (a === 'popok') { S.pop = null; render(); window.scrollTo(0, 0); return; }
   if (a === 'start' || a === 'grid') { S.sel = fresh(); S.err = ''; S.view = 'grid'; render(); window.scrollTo(0, 0); await loadTaken(); }
   else if (a === 'mine') { S.busy = 'Loading your bookings'; render(); await loadMine(); S.busy = false; S.find.err = ''; S.view = 'mine'; }

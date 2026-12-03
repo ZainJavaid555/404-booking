@@ -46,29 +46,36 @@ Deno.serve(async (req) => {
     if (body && body.cleanup) {
       const cutoff = Date.now() - 2 * 86400000;
       const bucket = db.storage.from("payment-proofs");
-      let removed = 0, orphans = 0;
-      const { data: old } = await db.from("gz_booking_payments")
-        .select("id,proof_path,gz_bookings!inner(end_time)")
-        .not("proof_path", "is", null).lt("gz_bookings.end_time", cutoff).limit(500);
-      if (old && old.length) {
-        const { error } = await bucket.remove(old.map((r: any) => r.proof_path));
-        if (!error) {
-          await db.from("gz_booking_payments").update({ proof_path: null }).in("id", old.map((r: any) => r.id));
-          removed = old.length;
-        }
+      let removed = 0, orphans = 0; const notes: string[] = [];
+      // 1. Screenshots of bookings that ended more than two days ago.
+      const { data: oldB, error: e1 } = await db.from("gz_bookings").select("id").lt("end_time", cutoff).limit(5000);
+      if (e1) notes.push("bookings:" + e1.message);
+      const ids = (oldB || []).map((r: any) => r.id);
+      for (let i = 0; i < ids.length; i += 100) {
+        const { data: pays, error: e2 } = await db.from("gz_booking_payments").select("id,proof_path")
+          .in("booking_id", ids.slice(i, i + 100)).not("proof_path", "is", null);
+        if (e2) { notes.push("payments:" + e2.message); break; }
+        if (!pays || !pays.length) continue;
+        const { error: e3 } = await bucket.remove(pays.map((r: any) => r.proof_path));
+        if (e3) { notes.push("remove:" + e3.message); break; }
+        const { error: e4 } = await db.from("gz_booking_payments").update({ proof_path: null }).in("id", pays.map((r: any) => r.id));
+        if (e4) { notes.push("clear:" + e4.message); break; }
+        removed += pays.length;
       }
-      // Uploads older than two days that no booking points to.
+      // 2. Uploads older than two days that no booking points to.
       const { data: used } = await db.from("gz_booking_payments").select("proof_path").not("proof_path", "is", null);
       const keep = new Set((used || []).map((r: any) => r.proof_path));
-      const { data: days } = await bucket.list("", { limit: 1000 });
+      const { data: days, error: e5 } = await bucket.list("", { limit: 1000 });
+      if (e5) notes.push("list:" + e5.message);
       const limitDay = new Date(cutoff).toISOString().slice(0, 10);
       for (const d of days || []) {
         if (!/^\d{4}-\d{2}-\d{2}$/.test(d.name) || d.name >= limitDay) continue;
         const { data: files } = await bucket.list(d.name, { limit: 1000 });
         const dead = (files || []).map((f: any) => d.name + "/" + f.name).filter((path: string) => !keep.has(path));
-        if (dead.length) { const { error } = await bucket.remove(dead); if (!error) orphans += dead.length; }
+        if (dead.length) { const { error } = await bucket.remove(dead); if (error) notes.push("orphans:" + error.message); else orphans += dead.length; }
       }
-      return json({ cleanup: true, removed, orphans });
+      return json({ cleanup: true, removed, orphans, folders: (days || []).length, notes });
+
     }
 
     webpush.setVapidDetails("mailto:alerts@404gamingzone.pk", k.public_key, k.private_key);

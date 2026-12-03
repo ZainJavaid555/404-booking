@@ -1,477 +1,151 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<!-- Light and fast on every device: no blur, no moving background, no heavy shadows. -->
-<script>document.documentElement.classList.add('lite');</script>
-<style>
-html{-webkit-tap-highlight-color:transparent}
-a,button,input,select,textarea,label,[data-a],[data-action]{touch-action:manipulation}
-@media (max-width:900px){body{background-attachment:scroll!important}}
-html.lite *,html.lite *::before,html.lite *::after{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
-html.lite body{background-attachment:scroll!important;text-rendering:optimizeSpeed!important}
-html.lite{--surface:rgba(255,255,255,.93)}
-html.lite .glass:not(.sel):not(.on):not(.taken):not(.mine){background:rgba(255,255,255,.93)}
-html.lite .top,html.lite .bar{background:#e8eef5!important}
-html.lite .bg-mesh,html.lite .float-obj,html.lite .hz-hero-art,html.lite .hz-ticker{animation:none!important}
-html.lite .bg-objects,html.lite .hz-device-glow,html.lite .bg-mesh{display:none!important}
-html.lite *:not(:focus):not(:focus-visible),html.lite *::before,html.lite *::after{box-shadow:none!important;text-shadow:none!important}
-html.lite *,html.lite *::before,html.lite *::after{transition-duration:.08s!important;will-change:auto!important}
-html.lite .float-obj{filter:none!important;will-change:auto!important}
-html.lite *{scroll-behavior:auto!important}
-</style>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0891b2">
-<meta name="robots" content="noindex">
-<title>404 Gaming Zone</title>
-<link rel="manifest" href="./manifest.json">
+<title>404 Gaming Zone — PS5 gaming in Taj Bagh, Lahore</title>
+<meta name="description" content="404 Gaming Zone, Taj Bagh Scheme, Lahore. Five PS5 stations, PS4 and Xbox. Rs 400 an hour for two players. Open 9 AM to 3 AM every day. Book your slot online.">
+<meta property="og:title" content="404 Gaming Zone — PS5 gaming in Taj Bagh, Lahore">
+<meta property="og:description" content="Five PS5 stations, PS4 and Xbox. Rs 400 an hour for two players. Open 9 AM to 3 AM. Book your slot online.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://404gamingzone.com/">
 <link rel="apple-touch-icon" href="./admin/icon-192.png">
-<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="icon" href="./admin/icon.svg" type="image/svg+xml">
 <link href="https://fonts.googleapis.com" rel="preconnect"/>
 <link href="https://fonts.gstatic.com" rel="preconnect" crossorigin/>
 <link media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&family=Bricolage+Grotesque:wght@600;700;800&display=swap" rel="stylesheet"/>
 <style>
+/* 404 Gaming Zone — landing page. Plain and light on purpose: no blur, no
+   shadows, no moving background, no scripts needed to read it. */
 :root{
-  --bg:#e8eef5; --surface:rgba(255,255,255,.62); --surface-3:rgba(255,255,255,.85);
-  --border:rgba(15,23,42,.08); --border-strong:rgba(15,23,42,.16);
-  --text:#0b1726; --text-dim:#475569; --text-faint:#94a3b8;
-  --accent:#0891b2; --violet:#8b5cf6; --ok:#059669; --warn:#d97706; --danger:#dc2626;
-  --radius:18px; --shadow-sm:0 1px 0 rgba(255,255,255,.6) inset,0 8px 24px -6px rgba(15,76,129,.15);
-  --bar:56px;
+  --bg:#e8eef5; --card:#ffffff; --border:rgba(15,23,42,.12);
+  --text:#0b1726; --dim:#475569; --faint:#94a3b8;
+  --accent:#0891b2; --violet:#8b5cf6; --ok:#059669; --danger:#dc2626;
 }
 *{box-sizing:border-box;margin:0;padding:0}
-html,body{height:100%;overflow:hidden;overscroll-behavior:none}
-/* The page itself never scrolls. Only the open screen scrolls, inside its own
-   area, so a phone can never end up with two scrolls fighting each other. */
-#app{height:100vh;height:100dvh;display:flex;flex-direction:column}
-body{font-family:'Space Grotesk',-apple-system,BlinkMacSystemFont,system-ui,sans-serif;background:var(--bg);color:var(--text);
-  background-image:radial-gradient(60% 40% at 15% 0%,rgba(103,232,249,.35),transparent 70%),radial-gradient(50% 40% at 95% 10%,rgba(139,92,246,.18),transparent 70%);background-attachment:fixed}
-button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
-input{font:inherit;color:inherit}
-.mono{font-family:'JetBrains Mono',monospace}
-.glass{background:var(--surface);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow-sm)}
-.brand{font-family:'Bricolage Grotesque',sans-serif;font-weight:800;font-size:18px;letter-spacing:-.02em;white-space:nowrap}
+html{-webkit-tap-highlight-color:transparent}
+body{font-family:'Space Grotesk',-apple-system,BlinkMacSystemFont,system-ui,sans-serif;background:var(--bg);color:var(--text);line-height:1.45;
+  background-image:radial-gradient(60% 420px at 15% 0%,rgba(103,232,249,.35),transparent 70%),radial-gradient(50% 420px at 95% 0%,rgba(139,92,246,.18),transparent 70%);background-repeat:no-repeat}
+a{color:inherit;text-decoration:none;touch-action:manipulation}
+.wrap{max-width:620px;margin:0 auto;padding:18px 16px 110px}
+header{display:flex;align-items:center;justify-content:space-between;padding:6px 2px 22px}
+.brand{font-family:'Bricolage Grotesque',sans-serif;font-weight:800;font-size:20px;letter-spacing:-.02em}
 .brand span{color:var(--accent)}
-.tag{font-family:'JetBrains Mono',monospace;font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--text-dim)}
-h2{font-family:'Bricolage Grotesque',sans-serif;font-size:22px;letter-spacing:-.02em;font-weight:700}
-h3{font-size:15px;font-weight:700}
-.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 16px;border-radius:12px;font-weight:700;font-size:14px;color:#fff;
-  background:linear-gradient(135deg,var(--accent),#4f6bd8);box-shadow:0 8px 20px -8px rgba(8,145,178,.55)}
-.btn.wide{width:100%;min-height:52px;font-size:16px;border-radius:14px}
-.btn.ghost{background:var(--surface-3);color:var(--text);border:1px solid var(--border-strong);box-shadow:none}
-.btn.ok{background:var(--ok);box-shadow:none}.btn.no{background:#fff;color:var(--danger);border:1px solid #fecaca;box-shadow:none}
-.btn[disabled]{opacity:.5;cursor:not-allowed}
-/* sign in */
-.gate{flex:1 1 auto;min-height:0;overflow-y:auto;display:grid;place-items:center;padding:20px}
-.gate .glass{width:min(92vw,380px);padding:28px}
-.field{margin-top:12px}
-.field input{width:100%;height:50px;border-radius:12px;border:1.5px solid var(--border-strong);padding:0 14px;background:var(--surface-3);outline:none;font-size:16px}
-.field input:focus{border-color:var(--accent);box-shadow:0 0 0 4px rgba(8,145,178,.15)}
-.err{margin-top:12px;padding:10px 12px;border-radius:10px;background:#fee2e2;color:#991b1b;font-size:13.5px}
-/* shell */
-.top{position:sticky;top:0;z-index:20;height:var(--bar);display:flex;align-items:center;gap:14px;padding:0 16px;background:rgba(232,238,245,.86);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border-bottom:1px solid var(--border)}
-.nav{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;flex:1}
-.nav::-webkit-scrollbar{display:none}
-.nav button{flex:none;padding:8px 14px;border-radius:99px;font-weight:600;font-size:14px;color:var(--text-dim)}
-.nav button.on{background:var(--text);color:#fff}
-.nav .c{background:#f59e0b;color:#fff;border-radius:99px;font-size:11px;font-weight:700;padding:1px 7px;margin-left:6px}
-.who{font-size:12px;color:var(--text-dim);white-space:nowrap}
-.link{font-size:13px;font-weight:600;padding:7px 12px;border-radius:99px;border:1px solid var(--border-strong);background:var(--surface-3);white-space:nowrap;text-decoration:none;color:var(--text)}
-.pane{display:none}.pane.on{display:block;flex:1 1 auto;min-height:0;overflow:hidden}
-#p-bookings.on{overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
-.top{flex:none}
-iframe{display:block;width:100%;height:100%;border:0;background:var(--bg)}
-.page{max-width:1180px;margin:0 auto;padding:20px 16px 60px}
-.sec{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:26px 0 12px}
-.sec:first-child{margin-top:0}
-.grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(320px,1fr))}
-.card{padding:16px}
-.proof{display:flex;gap:14px}
-.shot{flex:none;width:96px;height:150px;border-radius:10px;background:rgba(15,23,42,.06);border:1px solid var(--border);display:grid;place-items:center;font-size:11px;color:var(--text-faint);text-align:center;overflow:hidden}
-.shot img{width:100%;height:100%;object-fit:cover;cursor:zoom-in}
-.meta{font-size:13px;color:var(--text-dim);margin-top:3px}
-.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
-.st{display:inline-flex;align-items:center;font-family:'JetBrains Mono',monospace;font-size:10px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;border-radius:99px;padding:5px 9px;white-space:nowrap}
-.st.pending{background:#fef3c7;color:#92400e}.st.confirmed{background:#d1fae5;color:#065f46}.st.declined,.st.cancelled,.st.released{background:#fee2e2;color:#991b1b}.st.completed{background:#e2e8f0;color:#475569}
-.chips{display:flex;gap:8px;overflow-x:auto;padding:2px 0 8px;scrollbar-width:none}
-.chips::-webkit-scrollbar{display:none}
-.chip{flex:none;min-width:74px;padding:9px 12px;text-align:center;border:1.5px solid var(--border)}
-.chip b{display:block;font-size:13.5px}.chip span{font-size:11px;color:var(--text-dim)}
-.chip.sel{background:var(--text);color:#fff;border-color:var(--text)}.chip.sel span{color:#cbd5e1}
-/* calendar */
-.sched{overflow-x:auto}
-.v-in{min-width:720px}
-.v-head{display:grid;border-bottom:1px solid var(--border)}
-.v-mh{padding:12px;border-left:1px solid var(--border);font-family:'Bricolage Grotesque',sans-serif;font-weight:700;font-size:16px}
-.v-mh small{display:block;font-family:'Space Grotesk',sans-serif;font-weight:500;font-size:11.5px;color:var(--text-dim)}
-.v-body{display:grid;position:relative;background-image:linear-gradient(to bottom,var(--border) 1px,transparent 1px)}
-.v-times{position:relative}
-.v-times span{position:absolute;right:10px;font-family:'JetBrains Mono',monospace;font-size:10.5px;color:var(--text-dim);transform:translateY(5px);white-space:nowrap}
-.v-col{position:relative;border-left:1px solid var(--border)}
-.closed{position:absolute;left:0;right:0;background:repeating-linear-gradient(135deg,rgba(15,23,42,.07) 0 8px,transparent 8px 16px);border-top:1px solid var(--border-strong);display:grid;place-items:center;text-align:center;font-family:'JetBrains Mono',monospace;font-size:10.5px;font-weight:700;letter-spacing:.16em;line-height:1.9;text-transform:uppercase;color:var(--text-dim)}
-.now{position:absolute;left:54px;right:0;height:2px;background:var(--danger);pointer-events:none;z-index:3}
-.now::before{content:"";position:absolute;left:-4px;top:-4px;width:10px;height:10px;border-radius:50%;background:var(--danger)}
-.blk{position:absolute;left:5px;right:5px;border-radius:9px;padding:0 9px 0 10px;text-align:left;overflow:hidden;display:flex;flex-direction:column;justify-content:center;border-left:3px solid;z-index:1}
-.blk b{font-size:13px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.3}
-.blk span{font-size:11px;color:var(--text-dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.4}
-.blk.confirmed{background:#d1fae5;border-color:var(--ok)}.blk.live{background:#bfdbfe;border-color:#2563eb}.blk.walkin{cursor:default;background-image:repeating-linear-gradient(135deg,rgba(37,99,235,.10) 0 8px,transparent 8px 16px)}.blk.pending{background:#fef3c7;border-color:#f59e0b}.blk.completed{background:#e2e8f0;border-color:#94a3b8}
-.leg{display:flex;gap:16px;flex-wrap:wrap;font-size:12px;color:var(--text-dim);margin-top:10px}
-.leg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px}
-table{width:100%;border-collapse:collapse;font-size:13.5px}
-th{text-align:left;font-family:'JetBrains Mono',monospace;font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--text-dim);padding:12px 14px;border-bottom:1px solid var(--border)}
-td{padding:12px 14px;border-bottom:1px solid var(--border);white-space:nowrap}
-tr:last-child td{border-bottom:0}
-.empty{padding:34px 10px;text-align:center;color:var(--text-dim)}
-.line{display:flex;justify-content:space-between;gap:14px;padding:10px 0;border-bottom:1px solid var(--border);font-size:14px}
-.line:last-child{border-bottom:0}.line span{color:var(--text-dim)}.line b{text-align:right}
-.modal{position:fixed;inset:0;z-index:40;background:rgba(15,23,42,.45);backdrop-filter:blur(4px);display:grid;place-items:center;padding:16px}
-.sheet{background:var(--bg);border-radius:22px;padding:22px;width:min(96vw,460px);max-height:92vh;overflow:auto}
-.sheet img.full{max-width:100%;border-radius:12px;display:block}
-.more{display:none;font-size:18px;line-height:1;padding:7px 12px}
-.menu{position:absolute;right:8px;top:calc(var(--bar) - 2px);z-index:30;background:#fff;border:1px solid var(--border-strong);border-radius:14px;padding:6px;min-width:190px;display:flex;flex-direction:column}
-.menu[hidden]{display:none}
-.menu .mwho{font-size:12px;color:var(--text-dim);padding:8px 12px 6px}
-.menu a,.menu button{display:block;text-align:left;padding:12px;border-radius:10px;font-weight:600;font-size:15px;color:var(--text);text-decoration:none}
-.menu a:active,.menu button:active{background:var(--surface-3)}
-@media(max-width:700px){
-  .top{gap:6px;padding:0 8px}
-  .who,.brand span,.top>a.link,.top>button.link:not(.more){display:none}
-  .more{display:inline-flex}
-  .nav{gap:2px}
-  .nav button{flex:1 1 0;padding:9px 4px;font-size:14px;text-align:center;white-space:nowrap}
-}
+.open{font-family:'JetBrains Mono',monospace;font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;border-radius:99px;padding:6px 10px;background:#d1fae5;color:#065f46}
+.open.no{background:#fee2e2;color:#991b1b}
+h1{font-family:'Bricolage Grotesque',sans-serif;font-size:44px;line-height:1.02;letter-spacing:-.03em;font-weight:800}
+h1 em{font-style:normal;color:var(--accent)}
+.sub{font-size:17px;color:var(--dim);margin-top:12px}
+.ur{display:block;font-size:13.5px;color:var(--dim);margin-top:4px}
+.btn{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:62px;border-radius:16px;font-weight:700;font-size:18px;color:#fff;
+  background:linear-gradient(135deg,var(--accent),#4f6bd8);margin-top:22px;text-align:center;padding:8px 16px}
+.btn small{font-weight:500;font-size:12.5px;opacity:.9}
+.btn.ghost{background:var(--card);color:var(--text);border:1.5px solid var(--border);min-height:54px;font-size:16px;margin-top:10px}
+h2{font-family:'Bricolage Grotesque',sans-serif;font-size:24px;letter-spacing:-.02em;font-weight:800;margin:38px 0 4px}
+.card{background:var(--card);border:1px solid var(--border);border-radius:18px;padding:16px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:14px}
+.fact{text-align:center;padding:14px 6px}
+.fact b{display:block;font-family:'JetBrains Mono',monospace;font-size:17px}
+.fact span{font-size:12px;color:var(--dim)}
+.list{display:grid;gap:10px;margin-top:14px}
+.row{display:flex;gap:14px;align-items:center}
+.num{flex:none;width:38px;height:38px;border-radius:11px;display:grid;place-items:center;font-weight:800;color:#fff;background:linear-gradient(135deg,var(--accent),#4f6bd8)}
+.row b{display:block;font-size:16px}
+.row small{font-size:13.5px;color:var(--dim)}
+.price{display:flex;justify-content:space-between;gap:12px;padding:12px 0;border-bottom:1px solid var(--border);font-size:16px}
+.price:last-child{border-bottom:0}
+.price b{font-family:'JetBrains Mono',monospace;white-space:nowrap}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.chip{background:var(--card);border:1px solid var(--border);border-radius:99px;padding:8px 14px;font-weight:600;font-size:14px}
+.rules{margin-top:14px;display:grid;gap:8px;font-size:14.5px;color:var(--dim)}
+.rules div{padding-left:18px;position:relative}
+.rules div::before{content:"";position:absolute;left:2px;top:9px;width:6px;height:6px;border-radius:50%;background:var(--accent)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
+.act{display:flex;align-items:center;justify-content:center;min-height:52px;border-radius:14px;font-weight:700;font-size:15px;background:var(--card);border:1.5px solid var(--border);text-align:center;padding:6px 10px}
+.foot{text-align:center;color:var(--faint);font-size:13px;margin-top:36px;line-height:1.6}
+.bar{position:fixed;left:0;right:0;bottom:0;background:#e8eef5;border-top:1px solid var(--border);padding:10px 16px calc(10px + env(safe-area-inset-bottom))}
+.bar a{display:flex;align-items:center;justify-content:center;max-width:588px;margin:0 auto;min-height:54px;border-radius:14px;font-weight:700;font-size:17px;color:#fff;background:linear-gradient(135deg,var(--accent),#4f6bd8)}
+@media(max-width:380px){h1{font-size:38px}.grid3{grid-template-columns:1fr}.two{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
-<div id="app"></div>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+<div class="wrap">
+  <header>
+    <div class="brand">404 <span>Gaming Zone</span></div>
+    <span class="open" id="open">9 AM – 3 AM</span>
+  </header>
+
+  <h1>Play PS5<br>in <em>Taj Bagh.</em></h1>
+  <p class="sub">Five PS5 stations, big screens and your friends. Book your seat before you leave home.</p>
+  <span class="ur">PS5 par khelein, doston ke saath. Ghar se hi apni seat book karein.</span>
+
+  <a class="btn" href="./book/"><span>Book your slot →</span><small>Apna slot book karein</small></a>
+  <a class="btn ghost" href="tel:+923244099700">Call 0324 4099700</a>
+
+  <div class="grid3">
+    <div class="card fact"><b>Rs 400</b><span>per hour, 2 players</span></div>
+    <div class="card fact"><b>9AM – 3AM</b><span>every day</span></div>
+    <div class="card fact"><b>5 × PS5</b><span>plus PS4 and Xbox</span></div>
+  </div>
+
+  <h2>What you can play</h2>
+  <span class="ur">Kaun kaun si games hain</span>
+  <div class="chips" id="games">
+    <span class="chip">GTA 6</span><span class="chip">FC 26</span><span class="chip">Tekken 8</span><span class="chip">and more</span>
+  </div>
+
+  <h2>Prices</h2>
+  <span class="ur">Rates</span>
+  <div class="card" style="margin-top:14px;padding:4px 16px">
+    <div class="price"><span>1 hour, up to 2 players</span><b>Rs 400</b></div>
+    <div class="price"><span>Each extra player, per hour</span><b>+ Rs 100</b></div>
+    <div class="price"><span>Most players on one station</span><b>8</b></div>
+  </div>
+
+  <h2>How booking works</h2>
+  <span class="ur">Booking ka tareeqa</span>
+  <div class="list">
+    <div class="card row"><span class="num">1</span><div><b>Pick your time</b><small>Choose the station, game, hours and players.</small></div></div>
+    <div class="card row"><span class="num">2</span><div><b>Pay half now</b><small>Send 50% and upload the payment screenshot.</small></div></div>
+    <div class="card row"><span class="num">3</span><div><b>Come and play</b><small>Your station is ready at your time.</small></div></div>
+  </div>
+  <div class="rules">
+    <div>Your time starts at the booked time, so please arrive a few minutes early.</div>
+    <div>To cancel, tell us at least 12 hours before.</div>
+    <div>Walk-ins are welcome when a station is free.</div>
+  </div>
+
+  <h2>Find us</h2>
+  <span class="ur">Hamara pata</span>
+  <div class="card" style="margin-top:14px">
+    <b style="font-size:16px">404 Gaming Zone</b>
+    <div style="color:var(--dim);margin-top:4px">Sami Town, Azizpull, Taj Bagh Scheme, Lahore</div>
+    <div style="color:var(--dim);margin-top:2px">Open every day, 9 AM to 3 AM</div>
+  </div>
+  <div class="two">
+    <a class="act" href="https://www.google.com/maps/search/?api=1&query=404+Gaming+Zone+Taj+Bagh+Lahore" target="_blank" rel="noopener">Open in Google Maps</a>
+    <a class="act" href="https://wa.me/923244099700" target="_blank" rel="noopener">WhatsApp us</a>
+  </div>
+  <div class="two">
+    <a class="act" href="tel:+923244099700">Call 0324 4099700</a>
+    <a class="act" href="https://g.page/r/CTEhLMDWOSFEEBM/review" target="_blank" rel="noopener">Review us on Google</a>
+  </div>
+
+  <p class="foot">404 Gaming Zone · Taj Bagh Scheme, Lahore<br>© 2026</p>
+</div>
+
+<div class="bar"><a href="./book/">Book your slot →</a></div>
+
 <script>
-/* =====================================================================
-   404 Gaming Zone — one website for everything
-   Sessions and Snacks are the existing apps, shown inside this page with
-   one shared sign-in. Bookings is new. TEST database only.
-   ===================================================================== */
-const CONFIG = {
-  SUPABASE_URL : "https://bxviqxrbyjtsrfwtmsbe.supabase.co",
-  SUPABASE_KEY : "sb_publishable_tqCGSzSoWPU-coZr6SGzwQ_MPmv74b-"
-};
-/* storageKey matches the Sessions and Snacks apps, so signing in here signs in everywhere. */
-const sb = window.supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_KEY,
-  { auth:{ persistSession:true, autoRefreshToken:true, storageKey:'gz_auth' } });
-
-const H = 3600000, OPEN = 9, PKT = 5 * H, HH = 46;
-const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const rs  = n => 'Rs ' + Math.round(Number(n) || 0).toLocaleString('en-PK');
-const WD = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'], MO = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-const pk = ms => new Date(ms + PKT);
-const hm = ms => { const p = pk(ms), h = p.getUTCHours(), m = p.getUTCMinutes(); return (h % 12 || 12) + (m ? ':' + String(m).padStart(2, '0') : '') + ' ' + (h < 12 ? 'AM' : 'PM'); };
-function dayStart(offset){ const now = Date.now(), p = pk(now);
-  let base = Date.UTC(p.getUTCFullYear(), p.getUTCMonth(), p.getUTCDate(), OPEN) - PKT; if (now < base) base -= 24 * H; return base + offset * 24 * H; }
-const dayLabel = o => o === 0 ? 'Today' : o === 1 ? 'Tomorrow' : o === -1 ? 'Yesterday' : WD[pk(dayStart(o)).getUTCDay()];
-const dayDate  = o => { const p = pk(dayStart(o)); return p.getUTCDate() + ' ' + MO[p.getUTCMonth()]; };
-
-const S = { user:null, role:null, name:'', tab:'sessions', loaded:{}, err:'', busy:false,
-            machines:[], bookings:[], sessions:[], payments:[], urls:{}, day:0, push:false, modal:null, decl:null, appr:null, apprVal:null };
-const isOwner = () => S.role === 'owner';
-const app = document.getElementById('app');
-
-/* The small menu on phones (Booking page, Sign out). */
-document.addEventListener('click', e => { const m = document.getElementById('menu'); if (!m) return;
-  if (e.target.closest('#moreBtn')) m.hidden = !m.hidden; else if (!e.target.closest('#menu') || e.target.closest('a')) m.hidden = true; });
-/* ------------------------------------------------------------ sign in */
-function gate(){
-  app.innerHTML = `<div class="gate"><form class="glass" id="login">
-    <div class="brand" style="font-size:24px">404 <span>Gaming Zone</span></div><div class="tag" style="margin-top:4px">Staff sign in</div>
-    <div class="field"><input id="l-email" type="email" placeholder="Email" autocomplete="username" required></div>
-    <div class="field"><input id="l-pass" type="password" placeholder="Password" autocomplete="current-password" required></div>
-    ${S.err ? `<div class="err">${esc(S.err)}</div>` : ''}
-    <button class="btn wide" style="margin-top:16px" ${S.busy ? 'disabled' : ''}>${S.busy ? 'Signing in…' : 'Sign in'}</button>
-    <p style="margin-top:16px;text-align:center"><a class="link" href="./book/">Customer booking page →</a></p></form></div>`;
-}
-document.addEventListener('submit', async e => {
-  if (e.target.id !== 'login') return; e.preventDefault();
-  const email = document.getElementById('l-email').value.trim(), password = document.getElementById('l-pass').value;
-  S.busy = true; S.err = ''; gate();
-  const { data, error } = await sb.auth.signInWithPassword({ email, password });
-  S.busy = false;
-  if (error) { S.err = 'Wrong email or password.'; gate(); return; }
-  await enter(data.user);
-});
-async function enter(user){
-  const { data } = await sb.from('profiles').select('name,role').eq('id', user.id).maybeSingle();
-  if (!data) { await sb.auth.signOut(); S.err = 'This account has no access. Ask an owner to add you.'; gate(); return; }
-  S.user = user; S.role = data.role; S.name = data.name;
-  shell(); await loadBookings(); subscribe(); pushCheck();
-  if (/[?&]tab=bookings/.test(location.search)) show('bookings');
-}
-
-/* -------------------------------------------------------------- shell */
-function shell(){
-  app.innerHTML = `<div class="top"><div class="brand">404 <span>Gaming Zone</span></div>
-    <div class="nav" id="nav"></div>
-    <span class="who">${esc(S.name)} · ${esc(S.role)}</span>
-    <a class="link" href="./book/" target="_blank" rel="noopener">Booking page ↗</a>
-    <button class="link" data-a="out">Sign out</button>
-    <button class="link more" id="moreBtn" aria-label="Menu">\u22EE</button>
-    <div class="menu" id="menu" hidden><div class="mwho">${esc(S.name)} · ${esc(S.role)}</div>
-      <a href="./book/" target="_blank" rel="noopener">Booking page ↗</a><button data-a="out">Sign out</button></div></div>
-   <div class="pane" id="p-sessions"></div><div class="pane" id="p-snacks"></div><div class="pane" id="p-bookings"><div class="page" id="bk"></div></div>
-   <div id="modal"></div>`;
-  show(S.tab);
-}
-function nav(){
-  const pend = S.bookings.filter(b => b.state === 'pending').length;
-  document.getElementById('nav').innerHTML = [['sessions','Sessions'],['snacks','Snacks'],['bookings','Bookings']].map(([k, l]) =>
-    `<button class="${S.tab === k ? 'on' : ''}" data-a="tab" data-v="${k}">${l}${k === 'bookings' && pend ? `<span class="c">${pend}</span>` : ''}</button>`).join('');
-}
-function show(tab){
-  S.tab = tab; nav();
-  ['sessions','snacks','bookings'].forEach(k => document.getElementById('p-' + k).classList.toggle('on', k === tab));
-  /* The two existing apps load only when first opened, then stay loaded so timers keep running. */
-  if (tab === 'sessions' && !S.loaded.sessions) { document.getElementById('p-sessions').innerHTML = '<iframe src="./admin/" title="Sessions"></iframe>'; S.loaded.sessions = true; }
-  if (tab === 'snacks'   && !S.loaded.snacks)   { document.getElementById('p-snacks').innerHTML   = '<iframe src="./snacks/" title="Snacks"></iframe>';  S.loaded.snacks = true; }
-  if (tab === 'bookings') renderBookings();
-}
-
-/* ----------------------------------------------------------- bookings */
-async function loadBookings(){
-  const from = dayStart(-1);
-  /* Never trust the role this page remembered: ask the database who is signed in. */
-  const me = await sb.auth.getUser();
-  const uid = me.data && me.data.user ? me.data.user.id : null;
-  if (!uid || (S.user && uid !== S.user.id)) { location.reload(); return; }
-  const prof = await sb.from('profiles').select('name,role').eq('id', uid).maybeSingle();
-  if (prof.data && (prof.data.role !== S.role || prof.data.name !== S.name)) {
-    S.role = prof.data.role; S.name = prof.data.name;
-    const who = document.querySelector('.who'); if (who) who.textContent = S.name + ' \u00b7 ' + S.role;
-  }
-  const [m, b, ss, hh] = await Promise.all([
-    sb.from('gz_machines').select('*').order('sort'),
-    sb.from('gz_bookings').select('*').gte('end_time', from).order('start_time'),
-    sb.from('gz_sessions').select('id,machine_id,booking_id,players,game,start_time,end_time'),
-    sb.from('gz_history').select('id,machine_id,booking_id,player_names,player_count,game,start_time,end_time,revenue').gte('end_time', from).not('machine_id', 'is', null).is('booking_id', null)
-  ]);
-  const nm = v => (v && typeof v === 'object') ? (v.name || '') : (v || '');
-  S.sessions = (ss.data || []).filter(x => x.machine_id && !x.booking_id)
-      .map(x => ({ ...x, who: nm(x.players && x.players[0]) || 'Walk-in', phone: (x.players && x.players[0] && x.players[0].phone) || '', count: (x.players || []).length || 1, done: false }))
-    .concat((hh.data || []).map(x => ({ ...x, who: nm(x.player_names && x.player_names[0]) || 'Walk-in', phone: '', count: x.player_count || 1, done: true })));   /* walk-ins; booked sessions are drawn by their booking */
-  S.machines = (m.data || []).filter(x => x.active && x.bookable !== false); S.bookings = b.data || [];
-  if (isOwner()) {
-    const p = await sb.from('gz_booking_payments').select('*').eq('status', 'pending');
-    S.payments = p.data || [];
-    for (const pay of S.payments) {
-      if (pay.proof_path && !S.urls[pay.proof_path]) {
-        const u = await sb.storage.from('payment-proofs').createSignedUrl(pay.proof_path, 3600);
-        if (u.data) S.urls[pay.proof_path] = u.data.signedUrl;
-      }
-    }
-  }
-  nav(); titleCount(); if (S.tab === 'bookings') renderBookings();
-}
-/* A new booking makes a sound, puts a count in the browser tab title and,
-   if the owner allowed it, shows a notification. The site must be open
-   somewhere for this to work: a closed browser hears nothing. */
-let chan = null, audioCtx = null;
-function beep(){
-  try { audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
-    [0, 0.22, 0.44].forEach(t => { const o = audioCtx.createOscillator(), g = audioCtx.createGain(); o.type = 'sine'; o.frequency.value = 880;
-      g.gain.setValueAtTime(0.0001, audioCtx.currentTime + t); g.gain.exponentialRampToValueAtTime(0.35, audioCtx.currentTime + t + 0.02);
-      g.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + t + 0.18); o.connect(g); g.connect(audioCtx.destination);
-      o.start(audioCtx.currentTime + t); o.stop(audioCtx.currentTime + t + 0.2); }); } catch (e) {}
-}
-function titleCount(){ const n = S.bookings.filter(b => b.state === 'pending').length; document.title = (isOwner() && n ? '(' + n + ') ' : '') + '404 Gaming Zone'; }
-function newBookingAlert(row){
-  if (!isOwner() || !row || row.state !== 'pending') return;
-  beep();
-  try { if (!S.push && window.Notification && Notification.permission === 'granted')
-    new Notification('New booking to check', { body: (row.customer_name || '') + ' \u00b7 ' + (row.machine_id || '') + ' \u00b7 ' + hm(row.start_time), tag: 'bk-' + row.id }); } catch (e) {}
-}
-/* Phone alerts (web push): work even when the site is closed. The phone's
-   notification address is saved in the database for the signed-in owner. */
-const PUSH_FN = CONFIG.SUPABASE_URL + '/functions/v1/booking-alert';
-function b64ToBytes(b){ const pad = '='.repeat((4 - b.length % 4) % 4), raw = atob((b + pad).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from(raw, c => c.charCodeAt(0)); }
-async function pushSave(sub){ const j = sub.toJSON(); return sb.rpc('gz_push_subscribe', { p_endpoint:j.endpoint, p_p256dh:j.keys.p256dh, p_auth:j.keys.auth, p_device:navigator.userAgent }); }
-async function pushCheck(){
+/* "Open now" or "Closed now", by Pakistan time whatever the phone's clock says. */
+(function(){
   try {
-    if (!isOwner() || !('serviceWorker' in navigator) || !('PushManager' in window) || Notification.permission !== 'granted') return;
-    const reg = await navigator.serviceWorker.getRegistration('./'); if (!reg) return;
-    const sub = await reg.pushManager.getSubscription(); if (!sub) return;
-    const r = await pushSave(sub); if (r.error) return;
-    if (!S.push) { S.push = true; if (S.tab === 'bookings') renderBookings(); }
+    var pk = new Date(Date.now() + 5 * 3600000), h = pk.getUTCHours();
+    var isOpen = h >= 9 || h < 3, el = document.getElementById('open');
+    el.textContent = isOpen ? 'Open now' : 'Closed · opens 9 AM';
+    if (!isOpen) el.className = 'open no';
   } catch (e) {}
-}
-async function pushEnable(){
-  const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
-  if (!('serviceWorker' in navigator) || !('PushManager' in window) || !window.Notification)
-    throw new Error(ios ? 'On iPhone: tap Share, then "Add to Home Screen". Open 404 Zone from the home screen and tap Turn on alerts again.' : 'This browser cannot show alerts. Use Chrome.');
-  const perm = await Notification.requestPermission();
-  if (perm !== 'granted') throw new Error('Alerts are blocked for this site. Allow notifications in the browser settings, then try again.');
-  const reg = await navigator.serviceWorker.register('./sw.js', { scope:'./' });
-  await navigator.serviceWorker.ready;
-  const k = await (await fetch(PUSH_FN)).json();
-  if (!k.publicKey) throw new Error('Alerts are not set up yet.');
-  let sub = await reg.pushManager.getSubscription();
-  if (sub) { const cur = sub.options && sub.options.applicationServerKey ? btoa(String.fromCharCode(...new Uint8Array(sub.options.applicationServerKey))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '') : '';
-    if (cur && cur !== k.publicKey) { await sub.unsubscribe(); sub = null; } }
-  if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly:true, applicationServerKey:b64ToBytes(k.publicKey) });
-  const r = await pushSave(sub); if (r.error) throw new Error(r.error.message);
-  S.push = true;
-}
-async function pushTest(){
-  const r = await sb.functions.invoke('booking-alert', { body:{ test:true } });
-  if (r.error || !r.data || !r.data.sent) throw new Error('The test alert did not go out. Tap Turn on alerts again.');
-}
-function subscribe(){
-  if (chan) return;
-  chan = sb.channel('gz-bookings').on('postgres_changes', { event:'*', schema:'public', table:'gz_bookings' }, p => {
-    if (p && p.eventType === 'INSERT') newBookingAlert(p.new);
-    loadBookings();
-  }).on('postgres_changes', { event:'*', schema:'public', table:'gz_sessions' }, () => loadBookings()).subscribe();
-  setInterval(() => { if (S.tab === 'bookings' && !S.modal) renderBookings(); }, 60000);
-}
-const payFor = id => S.payments.find(p => p.booking_id === id);
-const when = b => { const p = pk(b.start_time); return WD[p.getUTCDay()] + ' ' + p.getUTCDate() + ' ' + MO[p.getUTCMonth()] + ', ' + hm(b.start_time) + ' – ' + hm(b.end_time); };
-const stLabel = { pending:'Pending check', confirmed:'Confirmed', declined:'Declined', cancelled:'Cancelled', released:'Released', completed:'Completed' };
-
-function renderBookings(){
-  const el = document.getElementById('bk'); if (!el) return;
-  const typed = document.getElementById('amt'); if (typed) S.apprVal = typed.value;
-  const pend = S.bookings.filter(b => b.state === 'pending');
-  const base = dayStart(S.day), end = base + 24 * H;
-  const dayRows = S.bookings.filter(b => ['pending','confirmed','completed'].includes(b.state) && b.start_time < end && b.end_time > base);
-  const cols = 'grid-template-columns:58px repeat(' + Math.max(1, S.machines.length) + ',minmax(128px,1fr))';
-  const nowTop = (Date.now() - base) / H * HH;
-
-  const queue = !isOwner() ? '' : `<div class="sec"><h2>Payments to check</h2><span style="display:flex;gap:10px;align-items:center">${S.push ? `<button class="link" data-a="pushtest">Alerts on \u00b7 send a test</button>` : `<button class="link" data-a="notify">Turn on alerts</button>`}<span class="tag">${pend.length} waiting</span></span></div>` +
-    (pend.length ? `<div class="grid">` + pend.map(b => { const p = payFor(b.id), url = p && S.urls[p.proof_path];
-      return `<div class="glass card"><div class="proof"><div class="shot">${url ? `<img src="${esc(url)}" alt="Payment screenshot" data-a="zoom" data-v="${esc(url)}">` : 'No<br>screenshot'}</div>
-       <div style="flex:1;min-width:0"><div class="tag">#${esc(b.booking_no)}</div><h3 style="margin-top:2px">${esc(b.customer_name)}</h3>
-       <div class="meta mono">${esc(b.customer_phone)}</div><div class="meta">${esc(b.machine_id)} · ${esc(b.game)} · ${b.players} player${b.players > 1 ? 's' : ''}</div><div class="meta">${esc(when(b))}</div>
-       <div class="meta" style="margin-top:8px">Says they sent <b style="color:var(--text)">${rs(p ? p.amount : 0)}</b> of ${rs(b.total)}</div></div></div>
-       ${S.decl === b.id ? `<div class="tag" style="margin-top:14px">Why?</div><div class="acts">${['Payment not received','Wrong amount','Screenshot not clear'].map(r => `<button class="btn no" data-a="decline" data-v="${esc(b.id)}" data-r="${r}">${r}</button>`).join('')}<button class="btn ghost" data-a="decl" data-v="">Cancel</button></div>`
-        : S.appr === b.id ? `<div class="tag" style="margin-top:14px">How much actually arrived in the account?</div>
-           <div class="field" style="margin-top:6px"><input id="amt" inputmode="numeric" value="${esc(S.apprVal != null ? S.apprVal : (p ? p.amount : ''))}" aria-label="Amount received in rupees"></div>
-           <div class="meta">Check your bank or wallet first. Type what you really received, even if it is less than they say.</div>
-           <div class="acts"><button class="btn ok" style="flex:1" data-a="approve2" data-v="${esc(b.id)}">Confirm received</button><button class="btn ghost" data-a="appr" data-v="">Back</button></div>`
-        : `<div class="acts"><button class="btn ok" style="flex:1" data-a="appr" data-v="${esc(b.id)}">Approve</button><button class="btn no" data-a="decl" data-v="${esc(b.id)}">Decline</button></div>`}</div>`; }).join('') + `</div>`
-     : `<div class="glass empty">All payments checked. New uploads show here by themselves.</div>`);
-
-  const hrs = []; for (let i = 0; i < 24; i++) hrs.push(base + i * H);
-  const calendar = `<div class="sec"><h2>Calendar</h2><span class="tag">${dayRows.length} booking${dayRows.length === 1 ? '' : 's'}</span></div>
-    <div class="chips">${[-1,0,1,2,3,4,5,6].map(d => `<button class="chip glass ${S.day === d ? 'sel' : ''}" data-a="day" data-v="${d}"><b>${dayLabel(d)}</b><span>${dayDate(d)}</span></button>`).join('')}</div>
-    <div class="glass sched"><div class="v-in"><div class="v-head" style="${cols}"><div></div>${S.machines.map(m => `<div class="v-mh">${esc(m.id)}<small>${dayRows.filter(b => b.machine_id === m.id).length} booked</small></div>`).join('')}</div>
-     <div class="v-body" style="${cols};height:${24 * HH}px;background-size:100% ${HH}px"><div class="v-times">${hrs.map((t, i) => `<span style="top:${i * HH}px">${hm(t)}</span>`).join('')}</div>
-      ${S.machines.map((m, mi) => `<div class="v-col"><div class="closed" style="top:${18 * HH}px;height:${6 * HH}px">${mi === Math.floor(S.machines.length / 2) ? 'Closed<br>3 AM – 9 AM' : ''}</div>
-       ${dayRows.filter(b => b.machine_id === m.id).map(b => { const top = (b.start_time - base) / H * HH, hgt = (b.end_time - b.start_time) / H * HH - 4;
-         return `<button class="blk ${esc(b.state)} ${b.session_id && b.state === 'confirmed' ? 'live' : ''}" data-a="detail" data-v="${esc(b.id)}" style="top:${top + 2}px;height:${hgt}px"><b>${esc(b.customer_name)}</b><span>${esc(b.game)}${hgt < 58 ? ' · ' + hm(b.start_time) + ' – ' + hm(b.end_time) : ''}</span>${hgt >= 58 ? `<span>${hm(b.start_time)} – ${hm(b.end_time)}</span>` : ''}</button>`; }).join('')}
-       ${S.sessions.filter(x => x.machine_id === m.id).map(x => { const st = Math.max(x.start_time, base), en = Math.min(x.done ? x.end_time : Math.max(x.end_time, Date.now()), end);
-         if (en <= st) return ''; const top = (st - base) / H * HH, hgt = Math.max(14, (en - st) / H * HH - 4), bits = ['Walk-in'].concat(x.game ? [esc(x.game)] : []);
-         return `<div class="blk ${x.done ? 'completed' : 'live'} walkin" style="top:${top + 2}px;height:${hgt}px"><b>${esc(x.who)}</b><span>${bits.join(' \u00b7 ')}${hgt < 58 ? ' \u00b7 ' + hm(x.start_time) + ' \u2013 ' + hm(x.end_time) : ''}</span>${hgt >= 58 ? `<span>${hm(x.start_time)} \u2013 ${hm(x.end_time)}</span>` : ''}</div>`; }).join('')}</div>`).join('')}
-      ${nowTop >= 0 && nowTop <= 24 * HH ? `<div class="now" style="top:${nowTop}px"></div>` : ''}</div></div></div>
-    <div class="leg"><span><i style="background:var(--ok)"></i>Confirmed</span><span><i style="background:#2563eb"></i>Playing now (stripes = walk-in)</span><span><i style="background:#f59e0b"></i>Pending check</span><span><i style="background:#94a3b8"></i>Finished</span><span><i style="background:var(--danger)"></i>Now</span><span>Tap a booking for details.</span></div>`;
-
-  const listRows = dayRows.concat(S.sessions.filter(x => x.start_time < end && Math.max(x.end_time, x.done ? 0 : Date.now()) > base).map(x => ({ ...x, walk: true })))
-    .sort((a, b) => a.start_time - b.start_time);
-  const list = `<div class="sec"><h2>Day list</h2><span class="tag">${dayLabel(S.day)} · ${dayDate(S.day)}</span></div><div class="glass" style="overflow-x:auto"><table>
-     <tr><th>Time</th><th>Machine</th><th>Customer</th><th>Phone</th><th>Game</th><th>Players</th><th>Paid</th><th>Collect</th><th>Status</th></tr>
-     ${listRows.length ? listRows.map(b => b.walk ? `<tr><td><b>${hm(b.start_time)} \u2013 ${hm(b.end_time)}</b></td><td><b>${esc(b.machine_id)}</b></td><td>${esc(b.who)}</td><td class="mono">${esc(b.phone || '\u2014')}</td><td>${esc(b.game || '\u2014')}</td><td>${b.count}</td>
-       <td>${b.done && isOwner() ? rs(b.revenue || 0) : '\u2014'}</td><td>${b.done ? 'Paid' : 'At counter'}</td><td><span class="st ${b.done ? 'completed' : 'confirmed'}">${b.done ? 'Walk-in \u00b7 finished' : 'Walk-in \u00b7 playing'}</span></td></tr>` : `<tr><td><b>${hm(b.start_time)} – ${hm(b.end_time)}</b></td><td><b>${esc(b.machine_id)}</b></td><td>${esc(b.customer_name)}</td><td class="mono">${esc(b.customer_phone)}</td><td>${esc(b.game)}</td><td>${b.players}</td>
-       <td>${b.state === 'pending' ? '—' : rs(b.paid)}</td><td>${b.state === 'pending' ? '—' : (b.total - b.paid > 0 ? '<b>' + rs(b.total - b.paid) + '</b>' : 'Paid')}</td><td><span class="st ${esc(b.state)}">${esc(stLabel[b.state] || b.state)}</span></td></tr>`).join('')
-      : `<tr><td colspan="9" class="empty">No bookings or sessions on this day yet.</td></tr>`}</table></div>`;
-
-  const gone = S.bookings.filter(b => ['cancelled','declined','released'].includes(b.state) && b.start_time < end && b.end_time > base);
-  const goneList = !gone.length ? '' : `<div class="sec"><h2>Cancelled or declined</h2><span class="tag">${gone.length} on this day</span></div><div class="glass" style="overflow-x:auto"><table>
-     <tr><th>Time</th><th>Machine</th><th>Customer</th><th>Phone</th><th>Paid</th><th>Status</th><th>Reason</th></tr>
-     ${gone.map(b => `<tr data-a="detail" data-v="${esc(b.id)}" style="cursor:pointer"><td>${hm(b.start_time)} – ${hm(b.end_time)}</td><td>${esc(b.machine_id)}</td><td>${esc(b.customer_name)}</td><td class="mono">${esc(b.customer_phone)}</td><td>${rs(b.paid)}</td><td><span class="st ${esc(b.state)}">${esc(stLabel[b.state] || b.state)}</span></td><td>${esc(b.cancel_reason || b.decline_reason || '—')}</td></tr>`).join('')}</table></div>`;
-  el.innerHTML = queue + calendar + list + goneList;
-}
-function modal(){
-  const el = document.getElementById('modal'); if (!el) return;
-  if (!S.modal) { el.innerHTML = ''; return; }
-  if (S.modal.img) { el.innerHTML = `<div class="modal" data-a="close"><div class="sheet"><img class="full" src="${esc(S.modal.img)}" alt="Payment screenshot"><button class="btn ghost" style="margin-top:12px;width:100%" data-a="close">Close</button></div></div>`; return; }
-  const b = S.bookings.find(x => x.id === S.modal.id); if (!b) { S.modal = null; el.innerHTML = ''; return; }
-  const canCancel = isOwner() && ['pending','confirmed'].includes(b.state) && !b.session_id;
-  const nowT = Date.now();
-  const playing = b.state === 'confirmed' && !!b.session_id;
-  const canStart = b.state === 'confirmed' && !b.session_id && nowT >= b.start_time - 15 * 60000 && nowT < b.end_time;
-  const late = Date.now() >= b.start_time + 30 * 60000, canRelease = b.state === 'confirmed' && !b.session_id && b.paid < b.total && late;
-  el.innerHTML = `<div class="modal" data-a="close"><div class="sheet" data-stop="1"><div style="display:flex;justify-content:space-between;align-items:center"><span class="tag">${esc(b.machine_id)} · #${esc(b.booking_no)}</span><span class="st ${esc(b.state)}">${esc(stLabel[b.state] || b.state)}</span></div>
-    <h2 style="margin-top:8px">${esc(b.customer_name)}</h2><div class="meta mono">${esc(b.customer_phone)}</div>
-    <div class="glass card" style="margin-top:14px;padding:4px 16px"><div class="line"><span>Game</span><b>${esc(b.game)}</b></div><div class="line"><span>When</span><b>${esc(when(b))}</b></div><div class="line"><span>Players</span><b>${b.players}</b></div>${(b.player_list || []).length ? `<div class="line"><span>With</span><b style="text-align:right">${b.player_list.map(o => esc(o.name) + (o.phone ? ' (' + esc(o.phone) + ')' : '')).join('<br>')}</b></div>` : ''}
-     <div class="line"><span>Total</span><b>${rs(b.total)}</b></div><div class="line"><span>Paid</span><b>${b.state === 'pending' ? 'Being checked' : rs(b.paid)}</b></div><div class="line"><span>To collect</span><b>${b.state === 'pending' ? '—' : rs(Math.max(0, b.total - b.paid))}</b></div>
-     ${b.decided_by ? `<div class="line"><span>${b.state === 'declined' ? 'Declined' : 'Approved'} by</span><b>${esc(b.decided_by)}</b></div>` : ''}</div>
-    ${b.state === 'cancelled' ? `<div class="glass card" style="margin-top:12px;padding:4px 16px"><div class="line"><span>Cancelled by</span><b>${esc(b.cancelled_by || '—')}</b></div><div class="line"><span>Reason</span><b>${esc(b.cancel_reason || '—')}</b></div></div>` : ''}
-    ${S.modal.err ? `<div class="err">${esc(S.modal.err)}</div>` : ''}
-    ${canCancel && S.modal.cancel ? `<div class="tag" style="margin-top:16px">Why is it being cancelled?</div>
-      ${b.paid > 0 ? `<div class="meta" style="margin-top:6px">${rs(b.paid)} was received for this booking. Cancelling does not send it back: settle the refund or credit with the customer.</div>` : ''}
-      <div class="acts">${['Customer asked to cancel','Customer did not come','Machine not available','Booked by mistake'].map(r => `<button class="btn no" data-a="cancel2" data-v="${esc(b.id)}" data-r="${r}">${r}</button>`).join('')}</div>` : ''}
-    ${playing ? `<div class="meta" style="margin-top:12px;color:var(--ok);font-weight:600">Session is running. See the Sessions tab.</div>` : ''}
-    ${b.state === 'pending' && nowT >= b.start_time - 15 * 60000 ? `<div class="meta" style="margin-top:12px;color:var(--warn);font-weight:600">Payment not approved yet. An owner must approve before the session can start.</div>` : ''}
-    ${canStart ? `<button class="btn ok wide" style="margin-top:14px" data-a="startbk" data-v="${esc(b.id)}">Start session on ${esc(b.machine_id)}</button>
-      <div class="meta" style="margin-top:6px">The clock runs from the booked time, ${hm(b.start_time)}. ${b.total - b.paid > 0 ? 'Collect ' + rs(b.total - b.paid) + ' when the session ends.' : 'Already paid in full.'}</div>` : ''}
-    <div class="acts">${canCancel && !S.modal.cancel ? `<button class="btn no" data-a="cancel1">Cancel booking</button>` : ''}${canRelease ? `<button class="btn no" data-a="release" data-v="${esc(b.id)}">Release seat (30+ min late)</button>` : ''}<button class="btn ghost" style="flex:1" data-a="close">Close</button></div></div></div>`;
-}
-
-document.addEventListener('click', async e => {
-  const el = e.target.closest('[data-a]'); if (!el) return;
-  const a = el.dataset.a, v = el.dataset.v;
-  if (a === 'close' && e.target.closest('[data-stop]') && !e.target.closest('button')) return;
-  if (a === 'tab') show(v);
-  else if (a === 'out') { await sb.auth.signOut(); location.reload(); }
-  else if (a === 'day') { S.day = +v; renderBookings(); }
-  else if (a === 'decl') { S.decl = v || null; S.appr = null; renderBookings(); }
-  else if (a === 'appr') { S.appr = v || null; S.apprVal = null; S.decl = null; const t = document.getElementById('amt'); if (t) t.remove(); renderBookings(); const i = document.getElementById('amt'); if (i) i.focus(); }
-  else if (a === 'approve2') {
-    const raw = (document.getElementById('amt') || {}).value || '', amt = Number(String(raw).replace(/[^0-9.]/g, ''));
-    if (!(amt > 0)) { alertBar('Type the amount that actually arrived.'); return; }
-    el.disabled = true;
-    const { error } = await sb.rpc('gz_decide_booking', { p_id: v, p_approve: true, p_reason: null, p_amount: amt });
-    if (error) { alertBar(error.message); el.disabled = false; return; }
-    S.appr = null; S.apprVal = null; await loadBookings();
-  }
-  else if (a === 'zoom') { S.modal = { img: v }; modal(); }
-  else if (a === 'detail') { S.modal = { id: v }; modal(); }
-  else if (a === 'close') { S.modal = null; modal(); }
-  else if (a === 'decline') {
-    el.disabled = true;
-    const { error } = await sb.rpc('gz_decide_booking', { p_id: v, p_approve: false, p_reason: el.dataset.r, p_amount: null });
-    if (error) alertBar(error.message);
-    S.decl = null; await loadBookings();
-  }
-  else if (a === 'startbk') {
-    el.disabled = true;
-    const { error } = await sb.rpc('gz_start_booking', { p_id: v });
-    if (error) { S.modal.err = error.message; modal(); }
-    else { S.modal = null; modal(); await loadBookings(); show('sessions'); }
-  }
-  else if (a === 'notify') { el.disabled = true; try { await pushEnable(); beep(); await pushTest(); } catch (e) { alert(e.message || String(e)); } renderBookings(); }
-  else if (a === 'pushtest') { el.disabled = true; try { await pushTest(); } catch (e) { S.push = false; alert(e.message || String(e)); } renderBookings(); }
-  else if (a === 'cancel1') { S.modal.cancel = true; S.modal.err = ''; modal(); }
-  else if (a === 'cancel2') {
-    el.disabled = true;
-    const { error } = await sb.rpc('gz_cancel_booking', { p_id: v, p_reason: el.dataset.r });
-    if (error) { S.modal.err = error.message; S.modal.cancel = false; modal(); } else { S.modal = null; modal(); await loadBookings(); }
-  }
-  else if (a === 'release') {
-    const { error } = await sb.rpc('gz_release_booking', { p_id: v });
-    if (error) { S.modal.err = error.message; modal(); } else { S.modal = null; modal(); await loadBookings(); }
-  }
-});
-function alertBar(msg){ const el = document.getElementById('bk'); if (!el) return; const old = el.querySelector('.err.top'); if (old) old.remove();
-  el.insertAdjacentHTML('afterbegin', `<div class="err top" style="margin-bottom:12px">${esc(msg)}</div>`); const pb = document.getElementById('p-bookings'); if (pb) pb.scrollTop = 0; }
-
-/* Sessions and Snacks share this sign-in. If someone signs out or signs in as
-   a different person inside one of them, this page must not keep showing the
-   old person's name, role and buttons: start again as whoever is signed in now. */
-sb.auth.onAuthStateChange((event, session) => {
-  const nowId = session && session.user ? session.user.id : null, wasId = S.user ? S.user.id : null;
-  if (!wasId) return;                                   // still on the sign-in screen
-  if (nowId !== wasId) setTimeout(() => location.reload(), 50);
-});
-
-(async () => {
-  const { data } = await sb.auth.getSession();
-  if (data && data.session && data.session.user) await enter(data.session.user); else gate();
 })();
 </script>
 </body>

@@ -3,6 +3,7 @@
 //   GET   -> the public key phones need to subscribe
 //   POST  -> sends a notification for every pending booking not alerted yet
 //   POST {test:true} with an owner's sign-in -> test notification to that owner
+//   POST {cleanup:true} -> deletes payment screenshots older than two days (run daily by cron)
 // It keeps no secret in code: the signing keys live in gz_push_keys.
 import { createClient } from "npm:@supabase/supabase-js@2";
 import webpush from "npm:web-push@3.6.7";
@@ -37,9 +38,40 @@ Deno.serve(async (req) => {
     if (!k) return json({ error: "keys not ready" }, 500);
     if (req.method === "GET") return json({ publicKey: k.public_key });
 
-    webpush.setVapidDetails("mailto:alerts@404gamingzone.pk", k.public_key, k.private_key);
     const body = await req.json().catch(() => ({}));
 
+    // POST {cleanup:true}: delete payment screenshots that are no longer needed.
+    // Safe for anyone to call: it only ever removes pictures of bookings that
+    // ended more than two days ago, and uploads that never became a booking.
+    if (body && body.cleanup) {
+      const cutoff = Date.now() - 2 * 86400000;
+      const bucket = db.storage.from("payment-proofs");
+      let removed = 0, orphans = 0;
+      const { data: old } = await db.from("gz_booking_payments")
+        .select("id,proof_path,gz_bookings!inner(end_time)")
+        .not("proof_path", "is", null).lt("gz_bookings.end_time", cutoff).limit(500);
+      if (old && old.length) {
+        const { error } = await bucket.remove(old.map((r: any) => r.proof_path));
+        if (!error) {
+          await db.from("gz_booking_payments").update({ proof_path: null }).in("id", old.map((r: any) => r.id));
+          removed = old.length;
+        }
+      }
+      // Uploads older than two days that no booking points to.
+      const { data: used } = await db.from("gz_booking_payments").select("proof_path").not("proof_path", "is", null);
+      const keep = new Set((used || []).map((r: any) => r.proof_path));
+      const { data: days } = await bucket.list("", { limit: 1000 });
+      const limitDay = new Date(cutoff).toISOString().slice(0, 10);
+      for (const d of days || []) {
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(d.name) || d.name >= limitDay) continue;
+        const { data: files } = await bucket.list(d.name, { limit: 1000 });
+        const dead = (files || []).map((f: any) => d.name + "/" + f.name).filter((path: string) => !keep.has(path));
+        if (dead.length) { const { error } = await bucket.remove(dead); if (!error) orphans += dead.length; }
+      }
+      return json({ cleanup: true, removed, orphans });
+    }
+
+    webpush.setVapidDetails("mailto:alerts@404gamingzone.pk", k.public_key, k.private_key);
     let subs: any[] = [];
     let notes: { title: string; body: string; tag: string }[] = [];
 

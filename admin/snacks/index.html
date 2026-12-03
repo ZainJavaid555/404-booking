@@ -2501,11 +2501,23 @@ async function checkout(){
 
     if(tabFor){
       await push("tabAdd", { session: tabFor.id, lines, staff: currentUser() });
-      try{
-        const r = await sb.from("gz_session_payments").insert({ session_id: tabFor.id, kind: "snacks",
-          cash: Math.round(tabPay.cash || 0), online: Math.round(tabPay.online || 0), staff: currentUser() });
-        if(r.error) throw r.error;
-      }catch(e){ toast("Payment not saved against the session. It will be asked for again when the session ends.", true); }
+      // `ref` stores the line once even if it is sent twice. With no internet the
+      // line waits on this device and the Sessions page sends it when it is back.
+      const payRow = { session_id: tabFor.id, kind: "snacks", cash: Math.round(tabPay.cash || 0), online: Math.round(tabPay.online || 0),
+                       staff: currentUser(), ref: "p_" + Date.now().toString(36) + Math.random().toString(36).slice(2, 10) };
+      let payErr = null;
+      for(let i = 0; i < 2; i++){
+        try{ const r = await sb.from("gz_session_payments").insert(payRow); payErr = (r.error && r.error.code !== "23505") ? r.error : null; }
+        catch(e){ payErr = e; }
+        if(!payErr) break;
+      }
+      if(payErr){
+        try{
+          const q = JSON.parse(localStorage.getItem("gz_pay_retry") || "[]"); q.push(payRow);
+          localStorage.setItem("gz_pay_retry", JSON.stringify(q));
+          toast("No internet: the payment is kept on this device and will be sent when it is back.", true);
+        }catch(e){ toast("Payment not saved against the session. It will be asked for again when the session ends.", true); }
+      }
     }
     else       await push("sale", sale);
     for(const l of lines) await pushStock(l.id, -l.qty);          // #8 delta, not absolute

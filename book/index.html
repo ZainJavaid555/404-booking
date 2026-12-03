@@ -112,6 +112,8 @@ h2{font-family:'Bricolage Grotesque',sans-serif;font-size:26px;letter-spacing:-.
 .pop-slot{margin-top:12px;font-weight:700;font-size:17px;padding:10px;border-radius:12px;background:#fee2e2;color:#991b1b}
 .pop-keep{margin-top:12px;text-align:left;font-size:14.5px;line-height:1.45;padding:12px;border-radius:12px;background:#d1fae5;color:#065f46}
 .pop-keep .ur{color:#065f46}
+.vsteps{margin-top:14px;text-align:left;display:grid;gap:8px}.vsteps div{display:flex;align-items:center;gap:10px;font-size:15px;color:#94a3b8}.vsteps i{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-size:12px;font-weight:700;background:#e2e8f0;color:#64748b;flex:0 0 auto}
+.vsteps .now{color:#0f172a;font-weight:600}.vsteps .now i{background:var(--accent);color:#fff}.vsteps .done{color:#065f46}.vsteps .done i{background:#d1fae5;color:#065f46}
 .pay{margin-top:14px;padding-top:14px;border-top:1px dashed var(--border-strong)}
 .pay-h{font-family:'JetBrains Mono',monospace;font-size:11px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--accent-strong);margin-bottom:6px}
 .pay .line b{font-size:16px}
@@ -216,11 +218,13 @@ function missing(){ const s = S.sel, r = s.read;
   if (!phoneOk(s.phone)) return 'The phone number should be 11 digits, like 03001234567.';
   if (!s.path && !(r && r.working)) return r && r.verdict === 'reject' ? '' : 'Upload your payment screenshot.';
   if (r && r.working) return 'Checking your screenshot\u2026';
+  if (r && r.amount && r.amount + 1 < due()) return 'Your receipt is for ' + rs(r.amount) + ' but ' + rs(due()) + ' is needed. Choose the advance option or upload a new receipt.';
   if (r && r.verdict === 'need_name' && (s.sender || '').trim().length < 3) return 'Type the name on the account that paid.';
   return ''; }
 /* The screenshot must have been checked. If the check found no transaction ID and no
    sender details, the customer has to say whose account the money came from. */
 const proofOk = () => { const r = S.sel.read; if (!S.sel.path || !r || r.working) return false;
+  if (r.amount && r.amount + 1 < due()) return false;
   if (r.verdict === 'ok') return true; if (r.verdict === 'need_name') return (S.sel.sender || '').trim().length >= 3; return false; };
 const ready = () => S.sel.name.trim().length > 1 && phoneOk(S.sel.phone) && proofOk();
 const isTaken = (m, start, end) => S.taken.some(t => t.machine_id === m && start < t.end_time && t.start_time < end);
@@ -259,7 +263,7 @@ function loadDraft(){
   try {
     const d = JSON.parse(localStorage.getItem(DRAFT) || 'null');
     if (!d || !d.sel || Date.now() - d.at > 2 * H || d.sel.start == null || d.sel.start < Date.now() || !S.machines.some(m => m.id === d.sel.m)) { clearDraft(); return false; }
-    S.sel = Object.assign(fresh(), d.sel); S.sel.file = S.sel.path ? { restored: true } : null;
+    S.sel = Object.assign(fresh(), d.sel); S.sel.file = S.sel.path ? { restored: true } : null; if (S.sel.read) { S.sel.read.flash = false; S.sel.read.seen = true; }
     if (S.sel.path) { S.sel.preview = localStorage.getItem(DRAFT + '_img') || null; draftImg = S.sel.path; }
     S.step = Math.max(2, Math.min(5, d.step || 2)); S.view = 'build'; S.restored = true;
     return true;
@@ -271,6 +275,16 @@ function render(){
   if (S.busy) { app.innerHTML = `<div class="wrap center"><div class="spin"></div><h2>${esc(S.busy)}</h2><p class="sub">This takes a few seconds.</p></div>`; return; }
   app.innerHTML = (S.view === 'home' ? home() : S.view === 'receipt' ? receipt() : S.view === 'grid' ? grid() : S.view === 'mine' ? mine() : builder()) + popup();
 }
+function proofMsg(r){
+  return r.verdict === 'duplicate' ? ['This receipt was already used for another booking.', 'Yeh receipt pehle use ho chuki hai. Nayi payment ka screenshot lagaein.']
+    : r.why === 'alert' ? ['A notification is not enough. Please upload the payment screen from your bank app, showing the transaction ID with date and time.', 'Sirf notification kaafi nahi. Bank app ki transaction screen ka screenshot lagaein.']
+    : r.why === 'receiver' ? ['This payment was sent to ' + (r.receiver ? esc(r.receiver) : 'a different account') + ', not to 404 Gaming Zone. Please send the money to the account shown above (' + PAY.accountName + ' / ' + PAY.qrName + ') and upload that receipt.', 'Yeh payment kisi aur account mein gayi hai. Upar diye gaye account mein paise bhej kar us ka screenshot lagaein.']
+    : r.why === 'amount' ? ['This receipt is for ' + rs(r.amount || 0) + ', but ' + rs(r.need || due()) + ' is needed for this booking. Send the right amount and upload that receipt.' + (S.sel.full ? ' If you only paid the advance, choose "' + S.info.advance_pct + '% advance" above and upload again.' : ''), 'Receipt ki raqam kam hai. Poori raqam bhej kar us ka screenshot lagaein.']
+    : r.why === 'fake' ? ['This does not look like a real screenshot from a bank app. Please upload the actual screenshot of your payment.', 'Yeh asli screenshot nahi lag raha. Apni payment ka asli screenshot lagaein.']
+    : r.why === 'old' ? ['This receipt is from an earlier date. Please upload the screenshot of the payment you just made.', 'Yeh purani receipt hai. Abhi wali payment ka screenshot lagaein.']
+    : r.why === 'upload' ? ['The screenshot could not be uploaded. Check your internet and choose it again.', 'Screenshot upload nahi hua. Dobara koshish karein.']
+    : ['This does not look like a payment screenshot. Please upload the payment screen from your bank app.', 'Yeh payment ka screenshot nahi lag raha. Bank app ki payment screen lagaein.'];
+}
 /* What the customer sees under the upload box after the picture has been checked. */
 function proofBox(){
   const s = S.sel, r = s.read;
@@ -281,12 +295,7 @@ function proofBox(){
       <div class="tiny">${r.why === 'unread' ? 'We could not read this picture automatically.' : 'Your screenshot does not show a transaction ID or the sender.'} Type the name on the account that paid, so we can match the payment.</div>
       <span class="ur">Jis account se paise bheje, us account ka naam likhein.</span>
       <div class="field" style="margin-top:8px"><input id="f-sender" placeholder="Account holder's name" maxlength="60" autocomplete="off" value="${esc(s.sender || '')}"></div></div>`;
-  const msg = r.verdict === 'duplicate' ? ['This receipt was already used for another booking.', 'Yeh receipt pehle use ho chuki hai. Nayi payment ka screenshot lagaein.']
-    : r.why === 'alert' ? ['A notification is not enough. Please upload the payment screen from your bank app, showing the transaction ID with date and time.', 'Sirf notification kaafi nahi. Bank app ki transaction screen ka screenshot lagaein.']
-    : r.why === 'fake' ? ['This does not look like a real screenshot from a bank app. Please upload the actual screenshot of your payment.', 'Yeh asli screenshot nahi lag raha. Apni payment ka asli screenshot lagaein.']
-    : r.why === 'old' ? ['This receipt is from an earlier date. Please upload the screenshot of the payment you just made.', 'Yeh purani receipt hai. Abhi wali payment ka screenshot lagaein.']
-    : r.why === 'upload' ? ['The screenshot could not be uploaded. Check your internet and choose it again.', 'Screenshot upload nahi hua. Dobara koshish karein.']
-    : ['This does not look like a payment screenshot. Please upload the payment screen from your bank app.', 'Yeh payment ka screenshot nahi lag raha. Bank app ki payment screen lagaein.'];
+  const msg = proofMsg(r);
   return `<div class="chk bad"><b>${msg[0]}</b><span class="ur">${msg[1]}</span><div class="tiny" style="margin-top:6px">Tap the box above to choose another picture.</div></div>`;
 }
 /* Upload the (already shrunk) screenshot, then ask the server to read it. */
@@ -298,16 +307,48 @@ async function checkProof(file){
     if (S.sel.file !== file) return;                       /* the customer already picked a different picture */
     if (up.error) { s.read = { verdict: 'reject', why: 'upload' }; keep(); render(); return; }
     s.path = path;
+    s.read = { working: true, stage: 1 }; render();
+    const t2 = setTimeout(() => { if (S.sel.file === file && S.sel.read && S.sel.read.working) { S.sel.read.stage = 2; render(); } }, 3500);
     let r = null;
     try { const res = await fetch(CONFIG.SUPABASE_URL + '/functions/v1/booking-alert', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ read: path, amount: due() }) });
           r = await res.json(); } catch (e) { r = null; }
+    clearTimeout(t2);
     if (S.sel.file !== file) return;
     s.read = (r && r.verdict) ? r : { verdict: 'need_name', why: 'unread' };
+    if (s.read.verdict === 'ok') { s.read.flash = true; setTimeout(() => { if (S.sel.read) { S.sel.read.flash = false; keep(); render(); } }, 1300); }
   } catch (e) { s.read = { verdict: 'reject', why: 'upload' }; }
   keep(); render();
 }
+/* Shown over the page while the screenshot is being checked, and again if it is refused,
+   so the customer always knows what is happening and why. */
+function verifyHud(){
+  const s = S.sel, r = s && s.read;
+  if (S.view !== 'build' || !r) return '';
+  if (r.working) {
+    const st = r.stage || 0, steps = ['Uploading your screenshot', 'Reading the receipt', 'Checking amount, account and date'];
+    return `<div class="pop" role="dialog" aria-modal="true"><div class="pop-in">
+      <div class="spin" style="margin:6px auto 14px"></div>
+      <h2>Verifying your payment</h2><span class="ur">Aap ki payment check ho rahi hai</span>
+      <div class="vsteps">${steps.map((t, i) => `<div class="${i < st ? 'done' : i === st ? 'now' : ''}"><i>${i < st ? '\u2713' : i + 1}</i>${t}</div>`).join('')}</div>
+      <p class="tiny" style="margin-top:12px">This takes about 10 seconds. Please keep this page open.</p></div></div>`;
+  }
+  if (r.verdict && r.verdict !== 'ok' && r.verdict !== 'need_name' && !r.seen) {
+    return `<div class="pop" role="dialog" aria-modal="true"><div class="pop-in">
+      <div class="pop-ic" style="background:#fee2e2;color:#991b1b">\u2715</div>
+      <h2>Screenshot not accepted</h2><span class="ur">Screenshot qabool nahi hua</span>
+      <div class="pop-slot" style="font-size:15px;font-weight:600;line-height:1.45;text-align:left">${proofMsg(r)[0]}</div>
+      <span class="ur" style="margin-top:8px">${proofMsg(r)[1]}</span>
+      <button class="btn wide" data-a="hudok" style="margin-top:16px">OK, I will upload another</button></div></div>`;
+  }
+  if (r.verdict === 'ok' && r.flash) {
+    return `<div class="pop" role="dialog" aria-modal="true"><div class="pop-in">
+      <div class="pop-ic" style="background:#d1fae5;color:#065f46">\u2713</div>
+      <h2>Payment screenshot accepted</h2><span class="ur">Screenshot qabool ho gaya</span></div></div>`;
+  }
+  return '';
+}
 function popup(){
-  if (!S.pop) return '';
+  if (!S.pop) return verifyHud();
   return `<div class="pop" role="dialog" aria-modal="true"><div class="pop-in">
     <div class="pop-ic">!</div>
     <h2>Someone booked this slot first</h2>
@@ -609,6 +650,7 @@ document.addEventListener('click', async e => {
     catch (err) { const t = document.createElement('textarea'); t.value = PAY.account; document.body.appendChild(t); t.select(); try { document.execCommand('copy'); } catch (e2) {} t.remove(); }
     S.copied = true; render(); setTimeout(() => { S.copied = false; if (S.view === 'build' && S.step === 5) { keep(); render(); } }, 2500); return;
   }
+  if (a === 'hudok') { if (s.read) s.read.seen = true; render(); return; }
   if (a === 'popok') { S.pop = null; render(); window.scrollTo(0, 0); return; }
   if (a === 'start' || a === 'grid') { clearDraft(); S.restored = false; S.sel = fresh(); S.err = ''; S.view = 'grid'; render(); window.scrollTo(0, 0); await loadTaken(); }
   else if (a === 'mine') { S.busy = 'Loading your bookings'; render(); await loadMine(); S.busy = false; S.find.err = ''; S.view = 'mine'; }

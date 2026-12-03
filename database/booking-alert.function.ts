@@ -78,7 +78,7 @@ Deno.serve(async (req) => {
               input_schema: {
                 type: "object",
                 properties: {
-                  kind: { type: "string", enum: ["receipt", "alert", "other"], description: "receipt = a bank or wallet app's own transaction result, e-receipt or transaction details screen. alert = a transaction alert message: an in-app pop-up, SMS, or phone notification saying money was transferred. other = anything else, or not a payment at all." },
+                  kind: { type: "string", enum: ["receipt", "alert", "other"], description: "receipt = any screen of a bank or wallet app showing a completed money transfer: a success screen (for example 'Successfully Sent to', 'Transfer Successful', a tick with an amount and the receiver), an e-receipt, or a transaction details page. It is still a receipt when it shows no transaction ID. alert = a short transaction alert message: an in-app pop-up, an SMS, or a phone notification saying money was transferred. other = ONLY when the picture is not about a money transfer at all." },
                   txn_id: { type: ["string", "null"], description: "Transaction ID / Tx ID / TID / reference number / STAN exactly as shown, without the label. null if none." },
                   amount: { type: ["number", "null"], description: "Amount sent, in rupees." },
                   date: { type: ["string", "null"], description: "Date of the transaction as YYYY-MM-DD. null if not shown." },
@@ -112,7 +112,7 @@ Deno.serve(async (req) => {
       const flags: string[] = [];
       let verdict = "need_name", why: string | null = null;
 
-      if (out.kind === "other") { verdict = "reject"; why = "other"; }
+      if (out.kind === "other" && !Number(out.amount)) { verdict = "reject"; why = "other"; }
       else if (out.kind === "alert" && !(txn && date && time)) { verdict = "reject"; why = "alert"; }   // a bare notification is not proof
       else if (txn) verdict = "ok";
       else if (sName || sAcct) verdict = "ok";
@@ -120,6 +120,7 @@ Deno.serve(async (req) => {
 
       if (verdict !== "reject") {
         if (out.readable === false) flags.push("hard to read");
+        if (out.kind === "other") flags.push("picture type unclear, check it by eye");
         const want = Number(body.amount) || 0, got = Number(out.amount) || 0;
         if (want && got && Math.abs(want - got) > 1) flags.push("amount shows Rs " + got + ", expected Rs " + want);
         if (!got) flags.push("no amount visible");

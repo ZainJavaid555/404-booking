@@ -7101,13 +7101,17 @@ function tick() {
     const remainingMs = s.endTime - Date.now();
     const status = sessionStatus(s, remainingMs);
 
+    /* The alarm rings only when the page is open at the moment the time runs out,
+       and only once for that end time. Opening or reloading the page later stays
+       quiet: the card is red, but nothing rings. */
+    const warnMs = (state.settings.warnMin ?? 0) * 60000;
     if (status === 'warning' && !state.warnedNotified.has(s.id)) {
       state.warnedNotified.add(s.id);
-      playWarningBeep();
+      if (remainingMs > warnMs - 75000 && !alreadyRang('w', s)) playWarningBeep();
     }
     if (status === 'ended' && !state.endedNotified.has(s.id)) {
       state.endedNotified.add(s.id);
-      onSessionEnded(s);
+      if (remainingMs > -75000 && !alreadyRang('e', s)) onSessionEnded(s);
     }
   });
   if (document.getElementById('view-active').classList.contains('active')) {
@@ -7125,6 +7129,18 @@ function tick() {
    end a session, one of which quietly skipped the cash-or-online question,
    is how a night ends up with money nobody can account for.
    Now there is one way: the End button on the card, which always asks. */
+/* Remembers on this device which alarms have rung (kind + session + its end time),
+   so a reload within the same few seconds cannot ring it a second time. Adding
+   time gives a new end time, so the alarm for the new end still rings. */
+function alreadyRang(kind, s){
+  const key = kind + '|' + s.id + '|' + s.endTime;
+  let list = [];
+  try { list = JSON.parse(localStorage.getItem('gz_rang') || '[]'); } catch (e) {}
+  if (list.includes(key)) return true;
+  list.push(key);
+  try { localStorage.setItem('gz_rang', JSON.stringify(list.slice(-80))); } catch (e) {}
+  return false;
+}
 function onSessionEnded(s) {
   playEndBeep();
 }

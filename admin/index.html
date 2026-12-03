@@ -200,7 +200,9 @@ document.addEventListener('submit', async e => {
   await enter(data.user);
 });
 async function enter(user){
-  const { data } = await sb.from('profiles').select('name,role').eq('id', user.id).maybeSingle();
+  const { data, error } = await sb.from('profiles').select('name,role').eq('id', user.id).maybeSingle();
+  /* No answer is not the same as "no access": a weak connection must not sign anyone out. */
+  if (error) { S.err = 'Could not check your account. Check the internet and try again.'; gate(); setTimeout(() => { if (!S.user) enter(user); }, 4000); return; }
   if (!data) { await sb.auth.signOut(); S.err = 'This account has no access. Ask an owner to add you.'; gate(); return; }
   S.user = user; S.role = data.role; S.name = data.name;
   shell(); await loadBookings(); subscribe(); pushCheck();
@@ -241,6 +243,7 @@ async function loadBookings(){
   /* Never trust the role this page remembered: ask the database who is signed in. */
   const me = await sb.auth.getUser();
   const uid = me.data && me.data.user ? me.data.user.id : null;
+  if (me.error && !(me.error.status >= 400 && me.error.status < 500)) return;      /* internet dropped: keep the screen as it is and try again next time */
   if (!uid || (S.user && uid !== S.user.id)) { location.reload(); return; }
   const prof = await sb.from('profiles').select('name,role').eq('id', uid).maybeSingle();
   if (prof.data && (prof.data.role !== S.role || prof.data.name !== S.name)) {
@@ -342,7 +345,7 @@ function subscribe(){
 }
 const payFor = id => S.payments.find(p => p.booking_id === id);
 const when = b => { const p = pk(b.start_time); return WD[p.getUTCDay()] + ' ' + p.getUTCDate() + ' ' + MO[p.getUTCMonth()] + ', ' + hm(b.start_time) + ' – ' + hm(b.end_time); };
-const stLabel = { pending:'Pending check', confirmed:'Confirmed', declined:'Declined', cancelled:'Cancelled', released:'Released', completed:'Completed' };
+const stLabel = { pending:'Pending check', confirmed:'Confirmed', declined:'Declined', cancelled:'Cancelled', released:'No-show', completed:'Completed' };
 
 function renderBookings(){
   const el = document.getElementById('bk'); if (!el) return;
@@ -392,7 +395,7 @@ function renderBookings(){
      <tr><th>Time</th><th>Machine</th><th>Customer</th><th>Phone</th><th>Game</th><th>Players</th><th>Paid</th><th>Collect</th>${isOwner() ? '<th>Paid by</th><th>Transaction ID</th>' : ''}<th>Status</th></tr>
      ${listRows.length ? listRows.map(b => b.walk ? `<tr><td><b>${hm(b.start_time)} \u2013 ${hm(b.end_time)}</b></td><td><b>${esc(b.machine_id)}</b></td><td>${esc(b.who)}</td><td class="mono">${esc(b.phone || '\u2014')}</td><td>${esc(b.game || '\u2014')}</td><td>${b.count}</td>
        <td>${b.done && isOwner() ? rs(b.revenue || 0) : '\u2014'}</td><td>${b.done ? 'Paid' : 'At counter'}</td>${isOwner() ? '<td>\u2014</td><td>\u2014</td>' : ''}<td><span class="st ${b.done ? 'completed' : 'confirmed'}">${b.done ? 'Walk-in \u00b7 finished' : 'Walk-in \u00b7 playing'}</span></td></tr>` : `<tr><td><b>${hm(b.start_time)} – ${hm(b.end_time)}</b></td><td><b>${esc(b.machine_id)}</b></td><td>${esc(b.customer_name)}</td><td class="mono">${esc(b.customer_phone)}</td><td>${esc(b.game)}</td><td>${b.players}</td>
-       <td>${b.state === 'pending' ? '—' : rs(b.paid)}</td><td>${b.state === 'pending' ? '—' : (b.total - b.paid > 0 ? '<b>' + rs(b.total - b.paid) + '</b>' : 'Paid')}</td>${isOwner() ? payCells(b) : ''}<td><span class="st ${esc(b.state)}">${esc(stLabel[b.state] || b.state)}</span></td></tr>`).join('')
+       <td>${b.state === 'pending' ? '—' : rs(b.paid)}</td><td>${b.state === 'pending' ? '—' : (b.state === 'completed' ? 'Settled' : b.total - b.paid > 0 ? '<b>' + rs(b.total - b.paid) + '</b>' : 'Paid')}</td>${isOwner() ? payCells(b) : ''}<td><span class="st ${esc(b.state)}">${esc(stLabel[b.state] || b.state)}</span></td></tr>`).join('')
       : `<tr><td colspan="11" class="empty">No bookings or sessions on this day yet.</td></tr>`}</table></div>`;
 
   const gone = S.bookings.filter(b => ['cancelled','declined','released'].includes(b.state) && b.start_time < end && b.end_time > base);
@@ -459,11 +462,11 @@ function modal(){
   const nowT = Date.now();
   const playing = b.state === 'confirmed' && !!b.session_id;
   const canStart = b.state === 'confirmed' && !b.session_id && nowT >= b.start_time - 15 * 60000 && nowT < b.end_time;
-  const late = Date.now() >= b.start_time + 30 * 60000, canRelease = b.state === 'confirmed' && !b.session_id && b.paid < b.total && late;
+  const late = Date.now() >= b.start_time + 30 * 60000, canRelease = b.state === 'confirmed' && (b.paid < b.total || isOwner()) && late && nowT < b.end_time + 12 * H;
   el.innerHTML = `<div class="modal" data-a="close"><div class="sheet" data-stop="1"><div style="display:flex;justify-content:space-between;align-items:center"><span class="tag">${esc(b.machine_id)} · #${esc(b.booking_no)}</span><span class="st ${esc(b.state)}">${esc(stLabel[b.state] || b.state)}</span></div>
     <h2 style="margin-top:8px">${esc(b.customer_name)}</h2><div class="meta mono">${esc(b.customer_phone)}</div>
     <div class="glass card" style="margin-top:14px;padding:4px 16px"><div class="line"><span>Game</span><b>${esc(b.game)}</b></div><div class="line"><span>When</span><b>${esc(when(b))}</b></div><div class="line"><span>Players</span><b>${b.players}</b></div>${(b.player_list || []).length ? `<div class="line"><span>With</span><b style="text-align:right">${b.player_list.map(o => esc(o.name) + (o.phone ? ' (' + esc(o.phone) + ')' : '')).join('<br>')}</b></div>` : ''}
-     <div class="line"><span>Total</span><b>${rs(b.total)}</b></div><div class="line"><span>Paid</span><b>${b.state === 'pending' ? 'Being checked' : rs(b.paid)}</b></div><div class="line"><span>To collect</span><b>${b.state === 'pending' ? '—' : rs(Math.max(0, b.total - b.paid))}</b></div>
+     <div class="line"><span>Total</span><b>${rs(b.total)}</b></div><div class="line"><span>Paid</span><b>${b.state === 'pending' ? 'Being checked' : rs(b.paid)}</b></div><div class="line"><span>To collect</span><b>${b.state === 'pending' ? '—' : b.state === 'completed' ? 'Settled at the counter' : b.state === 'released' ? 'Nothing (no-show)' : rs(Math.max(0, b.total - b.paid))}</b></div>
      ${b.decided_by ? `<div class="line"><span>${b.state === 'declined' ? 'Declined' : 'Approved'} by</span><b>${esc(b.decided_by)}</b></div>` : ''}</div>
     ${b.state === 'cancelled' ? `<div class="glass card" style="margin-top:12px;padding:4px 16px"><div class="line"><span>Cancelled by</span><b>${esc(b.cancelled_by || '—')}</b></div><div class="line"><span>Reason</span><b>${esc(b.cancel_reason || '—')}</b></div></div>` : ''}
     ${S.modal.err ? `<div class="err">${esc(S.modal.err)}</div>` : ''}
@@ -475,7 +478,7 @@ function modal(){
     ${b.state === 'pending' && nowT >= b.start_time - 15 * 60000 ? `<div class="meta" style="margin-top:12px;color:var(--warn);font-weight:600">Payment not approved yet. An owner must approve before the session can start.</div>` : ''}
     ${canStart ? `<button class="btn ok wide" style="margin-top:14px" data-a="startbk" data-v="${esc(b.id)}">Start session on ${esc(b.machine_id)}</button>
       <div class="meta" style="margin-top:6px">The clock runs from the booked time, ${hm(b.start_time)}. ${b.total - b.paid > 0 ? 'Collect ' + rs(b.total - b.paid) + ' when the session ends.' : 'Already paid in full.'}</div>` : ''}
-    <div class="acts">${canCancel && !S.modal.cancel ? `<button class="btn no" data-a="cancel1">Cancel booking</button>` : ''}${canRelease ? `<button class="btn no" data-a="release" data-v="${esc(b.id)}">Release seat (30+ min late)</button>` : ''}<button class="btn ghost" style="flex:1" data-a="close">Close</button></div></div></div>`;
+    <div class="acts">${canCancel && !S.modal.cancel ? `<button class="btn no" data-a="cancel1">Cancel booking</button>` : ''}${canRelease ? `<button class="btn no" data-a="release" data-v="${esc(b.id)}">Customer didn\u2019t come (no-show)</button>` : ''}<button class="btn ghost" style="flex:1" data-a="close">Close</button></div></div></div>`;
 }
 
 document.addEventListener('click', async e => {
@@ -526,7 +529,8 @@ document.addEventListener('click', async e => {
     if (error) { S.modal.err = error.message; S.modal.cancel = false; modal(); } else { S.modal = null; modal(); await loadBookings(); }
   }
   else if (a === 'release') {
-    const { error } = await sb.rpc('gz_release_booking', { p_id: v });
+    if (!confirm('Mark this booking as a no-show?\n\n\u2022 The machine becomes free now\n\u2022 The advance already paid is kept and recorded\n\u2022 Nothing more is collected\n\nThis cannot be undone.')) return;
+    const { error } = await sb.rpc('gz_no_show', { p_id: v });
     if (error) { S.modal.err = error.message; modal(); } else { S.modal = null; modal(); await loadBookings(); }
   }
 });

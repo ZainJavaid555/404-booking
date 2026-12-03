@@ -126,6 +126,7 @@ tr:last-child td{border-bottom:0}
 .line:last-child{border-bottom:0}.line span{color:var(--text-dim)}.line b{text-align:right}
 .modal{position:fixed;inset:0;z-index:40;background:rgba(15,23,42,.45);backdrop-filter:blur(4px);display:grid;place-items:center;padding:16px}
 .sheet{background:var(--bg);border-radius:22px;padding:22px;width:min(96vw,460px);max-height:92vh;overflow:auto}
+.proofbox{display:flex;gap:12px;align-items:flex-start;margin-top:8px}.proofbox img{width:110px;height:150px;object-fit:cover;border-radius:12px;border:1px solid var(--border-strong);cursor:zoom-in;flex:none}
 .sheet img.full{max-width:100%;border-radius:12px;display:block}
 .more{display:none;font-size:18px;line-height:1;padding:7px 12px}
 .menu{position:absolute;right:8px;top:calc(var(--bar) - 2px);z-index:30;background:#fff;border:1px solid var(--border-strong);border-radius:14px;padding:6px;min-width:190px;display:flex;flex-direction:column}
@@ -171,7 +172,7 @@ const dayLabel = o => o === 0 ? 'Today' : o === 1 ? 'Tomorrow' : o === -1 ? 'Yes
 const dayDate  = o => { const p = pk(dayStart(o)); return p.getUTCDate() + ' ' + MO[p.getUTCMonth()]; };
 
 const S = { user:null, role:null, name:'', tab:'sessions', loaded:{}, err:'', busy:false,
-            machines:[], bookings:[], sessions:[], payments:[], urls:{}, day:0, push:false, modal:null, decl:null, appr:null, apprVal:null };
+            machines:[], bookings:[], sessions:[], payments:[], urls:{}, dls:{}, proofs:{}, day:0, push:false, modal:null, decl:null, appr:null, apprVal:null };
 const isOwner = () => S.role === 'owner';
 const app = document.getElementById('app');
 
@@ -263,6 +264,9 @@ async function loadBookings(){
       if (pay.proof_path && !S.urls[pay.proof_path]) {
         const u = await sb.storage.from('payment-proofs').createSignedUrl(pay.proof_path, 3600);
         if (u.data) S.urls[pay.proof_path] = u.data.signedUrl;
+        const bk = (b.data || []).find(x => x.id === pay.booking_id);
+        const d = await sb.storage.from('payment-proofs').createSignedUrl(pay.proof_path, 3600, { download: proofName(bk, pay.proof_path) });
+        if (d.data) S.dls[pay.proof_path] = d.data.signedUrl;
       }
     }
   }
@@ -344,10 +348,11 @@ function renderBookings(){
 
   const queue = !isOwner() ? '' : `<div class="sec"><h2>Payments to check</h2><span style="display:flex;gap:10px;align-items:center">${S.push ? `<button class="link" data-a="pushtest">Alerts on \u00b7 send a test</button>` : `<button class="link" data-a="notify">Turn on alerts</button>`}<span class="tag">${pend.length} waiting</span></span></div>` +
     (pend.length ? `<div class="grid">` + pend.map(b => { const p = payFor(b.id), url = p && S.urls[p.proof_path];
-      return `<div class="glass card"><div class="proof"><div class="shot">${url ? `<img src="${esc(url)}" alt="Payment screenshot" data-a="zoom" data-v="${esc(url)}">` : 'No<br>screenshot'}</div>
+      return `<div class="glass card"><div class="proof"><div class="shot">${url ? `<img src="${esc(url)}" alt="Payment screenshot" data-a="zoom" data-v="${esc(url)}" data-dl="${esc(S.dls[p.proof_path] || '')}">` : 'No<br>screenshot'}</div>
        <div style="flex:1;min-width:0"><div class="tag">#${esc(b.booking_no)}</div><h3 style="margin-top:2px">${esc(b.customer_name)}</h3>
        <div class="meta mono">${esc(b.customer_phone)}</div><div class="meta">${esc(b.machine_id)} · ${esc(b.game)} · ${b.players} player${b.players > 1 ? 's' : ''}</div><div class="meta">${esc(when(b))}</div>
-       <div class="meta" style="margin-top:8px">Says they sent <b style="color:var(--text)">${rs(p ? p.amount : 0)}</b> of ${rs(b.total)}</div></div></div>
+       <div class="meta" style="margin-top:8px">Says they sent <b style="color:var(--text)">${rs(p ? p.amount : 0)}</b> of ${rs(b.total)}</div>
+       ${p && S.dls[p.proof_path] ? `<a class="link" style="display:inline-block;margin-top:8px" href="${esc(S.dls[p.proof_path])}" download>\u2913 Save image</a>` : ''}</div></div>
        ${S.decl === b.id ? `<div class="tag" style="margin-top:14px">Why?</div><div class="acts">${['Payment not received','Wrong amount','Screenshot not clear'].map(r => `<button class="btn no" data-a="decline" data-v="${esc(b.id)}" data-r="${r}">${r}</button>`).join('')}<button class="btn ghost" data-a="decl" data-v="">Cancel</button></div>`
         : S.appr === b.id ? `<div class="tag" style="margin-top:14px">How much actually arrived in the account?</div>
            <div class="field" style="margin-top:6px"><input id="amt" inputmode="numeric" value="${esc(S.apprVal != null ? S.apprVal : (p ? p.amount : ''))}" aria-label="Amount received in rupees"></div>
@@ -385,11 +390,40 @@ function renderBookings(){
      ${gone.map(b => `<tr data-a="detail" data-v="${esc(b.id)}" style="cursor:pointer"><td>${hm(b.start_time)} – ${hm(b.end_time)}</td><td>${esc(b.machine_id)}</td><td>${esc(b.customer_name)}</td><td class="mono">${esc(b.customer_phone)}</td><td>${rs(b.paid)}</td><td><span class="st ${esc(b.state)}">${esc(stLabel[b.state] || b.state)}</span></td><td>${esc(b.cancel_reason || b.decline_reason || '—')}</td></tr>`).join('')}</table></div>`;
   el.innerHTML = queue + calendar + list + goneList;
 }
+/* Payment screenshots. Only owners can open them (the database refuses anyone else).
+   Each one gets two links: one to look at, one that saves the file to the device. */
+function proofName(b, path){ const ext = (String(path).match(/\.(png|jpe?g|webp)$/i) || ['', 'jpg'])[1]; return '404-payment-' + (b ? b.booking_no + '-' + String(b.customer_name || '').replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '') : 'screenshot') + '.' + ext; }
+async function loadProof(id){
+  if (!isOwner() || S.proofs[id]) return;
+  S.proofs[id] = { loading: true };
+  try {
+    const b = S.bookings.find(x => x.id === id);
+    const r = await sb.from('gz_booking_payments').select('proof_path,amount,received,status,created_at').eq('booking_id', id).order('created_at', { ascending: false });
+    const pay = (r.data || []).find(x => x.proof_path);
+    if (!pay) { S.proofs[id] = { none: true }; }
+    else {
+      const [u, d] = await Promise.all([
+        sb.storage.from('payment-proofs').createSignedUrl(pay.proof_path, 3600),
+        sb.storage.from('payment-proofs').createSignedUrl(pay.proof_path, 3600, { download: proofName(b, pay.proof_path) })]);
+      S.proofs[id] = u.data ? { url: u.data.signedUrl, dl: d.data ? d.data.signedUrl : '', amount: pay.amount, status: pay.status } : { none: true };
+    }
+  } catch (e) { S.proofs[id] = { none: true }; }
+  if (S.modal && S.modal.id === id) modal();
+}
 function modal(){
   const el = document.getElementById('modal'); if (!el) return;
   if (!S.modal) { el.innerHTML = ''; return; }
-  if (S.modal.img) { el.innerHTML = `<div class="modal" data-a="close"><div class="sheet"><img class="full" src="${esc(S.modal.img)}" alt="Payment screenshot"><button class="btn ghost" style="margin-top:12px;width:100%" data-a="close">Close</button></div></div>`; return; }
+  if (S.modal.img) { el.innerHTML = `<div class="modal" data-a="close"><div class="sheet" data-stop="1"><img class="full" src="${esc(S.modal.img)}" alt="Payment screenshot">
+      ${S.modal.dl ? `<a class="btn" style="margin-top:12px;width:100%;text-decoration:none" href="${esc(S.modal.dl)}" download>\u2913 Save image</a>` : ''}
+      <button class="btn ghost" style="margin-top:10px;width:100%" data-a="close">${S.modal.back ? '\u2190 Back to booking' : 'Close'}</button></div></div>`; return; }
   const b = S.bookings.find(x => x.id === S.modal.id); if (!b) { S.modal = null; el.innerHTML = ''; return; }
+  const pr = S.proofs[b.id];
+  const proofHtml = !isOwner() ? '' : `<div class="tag" style="margin-top:16px">Payment screenshot</div>` + (
+    !pr || pr.loading ? `<div class="meta" style="margin-top:6px">Loading\u2026</div>`
+    : pr.none ? `<div class="meta" style="margin-top:6px">No screenshot on this booking.</div>`
+    : `<div class="proofbox"><img src="${esc(pr.url)}" alt="Payment screenshot" data-a="zoom" data-v="${esc(pr.url)}" data-dl="${esc(pr.dl)}" data-back="${esc(b.id)}">
+        <div><div class="meta">Customer said they sent <b style="color:var(--text)">${rs(pr.amount || 0)}</b></div><div class="meta">Tap the picture to see it full size.</div>
+        ${pr.dl ? `<a class="btn ghost" style="margin-top:10px;min-height:42px;text-decoration:none" href="${esc(pr.dl)}" download>\u2913 Save image</a>` : ''}</div></div>`);
   const canCancel = isOwner() && ['pending','confirmed'].includes(b.state) && !b.session_id;
   const nowT = Date.now();
   const playing = b.state === 'confirmed' && !!b.session_id;
@@ -405,6 +439,7 @@ function modal(){
     ${canCancel && S.modal.cancel ? `<div class="tag" style="margin-top:16px">Why is it being cancelled?</div>
       ${b.paid > 0 ? `<div class="meta" style="margin-top:6px">${rs(b.paid)} was received for this booking. Cancelling does not send it back: settle the refund or credit with the customer.</div>` : ''}
       <div class="acts">${['Customer asked to cancel','Customer did not come','Machine not available','Booked by mistake'].map(r => `<button class="btn no" data-a="cancel2" data-v="${esc(b.id)}" data-r="${r}">${r}</button>`).join('')}</div>` : ''}
+    ${proofHtml}
     ${playing ? `<div class="meta" style="margin-top:12px;color:var(--ok);font-weight:600">Session is running. See the Sessions tab.</div>` : ''}
     ${b.state === 'pending' && nowT >= b.start_time - 15 * 60000 ? `<div class="meta" style="margin-top:12px;color:var(--warn);font-weight:600">Payment not approved yet. An owner must approve before the session can start.</div>` : ''}
     ${canStart ? `<button class="btn ok wide" style="margin-top:14px" data-a="startbk" data-v="${esc(b.id)}">Start session on ${esc(b.machine_id)}</button>
@@ -429,9 +464,9 @@ document.addEventListener('click', async e => {
     if (error) { alertBar(error.message); el.disabled = false; return; }
     S.appr = null; S.apprVal = null; await loadBookings();
   }
-  else if (a === 'zoom') { S.modal = { img: v }; modal(); }
-  else if (a === 'detail') { S.modal = { id: v }; modal(); }
-  else if (a === 'close') { S.modal = null; modal(); }
+  else if (a === 'zoom') { S.modal = { img: v, dl: el.dataset.dl || '', back: el.dataset.back || '' }; modal(); }
+  else if (a === 'detail') { S.modal = { id: v }; modal(); loadProof(v); }
+  else if (a === 'close') { S.modal = (S.modal && S.modal.img && S.modal.back) ? { id: S.modal.back } : null; modal(); }
   else if (a === 'decline') {
     el.disabled = true;
     const { error } = await sb.rpc('gz_decide_booking', { p_id: v, p_approve: false, p_reason: el.dataset.r, p_amount: null });

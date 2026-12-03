@@ -198,7 +198,7 @@ const whenText = (start, end) => { const p = pk(start); const late = p.getUTCHou
 
 const S = { view:'home', step:1, machines:[], info:{rate:400,extra:100,advance_pct:50}, taken:[], busy:false, err:'',
             sel:null, receipt:null, mine:[], find:{ no:'', phone:'', err:'' }, fromGrid:false, gfilter:null };
-const fresh = () => ({ m:null, game:null, day:0, start:null, hours:1, players:2, others:[{name:'',phone:''}], name:'', phone:'', full:false, file:null, preview:null });
+const fresh = () => ({ m:null, game:null, day:0, start:null, hours:1, players:2, others:[{name:'',phone:''}], name:'', phone:'', txn:'', full:false, file:null, preview:null });
 S.sel = fresh();
 const price = () => S.sel.hours * (S.info.rate + Math.max(0, S.sel.players - 2) * S.info.extra);
 const due   = () => S.sel.full ? price() : Math.ceil(price() * S.info.advance_pct / 100);
@@ -341,6 +341,7 @@ function builder(){
      <div class="glass card" style="margin-top:12px"><div class="tiny">Send exactly</div><div class="amount">${rs(due())}</div>${acct}</div>
      <label class="up ${s.file ? 'has' : ''}"><input type="file" accept="image/png,image/jpeg,image/webp" id="f-proof" hidden>
       ${s.file ? `${s.preview ? `<img src="${s.preview}" alt="">` : ''}<b>Screenshot added ✓</b><div class="tiny">Tap to change</div>` : `<b>Upload payment screenshot</b><div class="tiny">Tap here and choose the screenshot</div>`}</label>
+     <div class="field"><label for="f-txn">Transaction ID <span style="font-weight:400;color:var(--text-dim)">(if your receipt shows one)</span></label><input id="f-txn" placeholder="The reference number on your payment receipt" maxlength="40" autocomplete="off" value="${esc(s.txn || '')}"></div>
      ${S.err ? `<div class="err">${esc(S.err)}</div>` : ''}
      <div class="rules"><div>Pay at least ${S.info.advance_pct}% to book. The rest is paid at the counter.</div><div>Your time starts at the booked time. 30 minutes late without full payment, the seat may go to someone else.</div><div>To cancel, tell us at least 12 hours before.</div></div>`;
   }
@@ -445,15 +446,38 @@ document.addEventListener('input', e => {
   else return;
   const go = document.getElementById('go'); if (go) go.disabled = !namesOk();
 });
-function keep(){ const n = document.getElementById('f-name'), p = document.getElementById('f-phone'); if (n) { S.sel.name = n.value; S.sel.phone = p.value; }
+function keep(){ const n = document.getElementById('f-name'), p = document.getElementById('f-phone'), t = document.getElementById('f-txn'); if (n) { S.sel.name = n.value; S.sel.phone = p.value; } if (t) S.sel.txn = t.value;
   const q = document.getElementById('q-no'), qp = document.getElementById('q-phone'); if (q) { S.find.no = q.value; S.find.phone = qp.value; } }
 document.addEventListener('input', e => { if (e.target.id === 'f-name' || e.target.id === 'f-phone') { keep(); const go = document.getElementById('go'); if (go) go.disabled = !ready(); } });
 document.addEventListener('change', e => {
   if (e.target.id !== 'f-proof' || !e.target.files[0]) return;
   keep(); const f = e.target.files[0];
-  if (f.size > 5 * 1024 * 1024) { S.err = 'That image is larger than 5 MB. Please send a smaller screenshot.'; render(); return; }
-  S.err = ''; S.sel.file = f; const r = new FileReader(); r.onload = () => { S.sel.preview = r.result; render(); }; r.readAsDataURL(f);
+  if (f.size > 15 * 1024 * 1024) { S.err = 'That image is too large. Please send a normal screenshot.'; render(); return; }
+  S.err = '';
+  shrinkImage(f).then(small => { S.sel.file = small; const r = new FileReader(); r.onload = () => { S.sel.preview = r.result; render(); }; r.readAsDataURL(small); })
+                .catch(() => { S.err = 'That picture could not be read. Please take the screenshot again.'; render(); });
 });
+/* Make the screenshot small before it is sent: at most 1400 px on its long side,
+   saved as JPEG. Text on a payment receipt stays easy to read at this size, and
+   the file ends up around 100 to 250 KB instead of several MB. */
+function shrinkImage(file){
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file), img = new Image();
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('unreadable')); };
+    img.onload = () => {
+      const tryAt = (maxSide, quality, next) => {
+        const k = Math.min(1, maxSide / Math.max(img.naturalWidth, img.naturalHeight));
+        const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(img.naturalWidth * k)); c.height = Math.max(1, Math.round(img.naturalHeight * k));
+        const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
+        c.toBlob(b => { if (!b) return reject(new Error('unreadable'));
+          if (b.size > 380 * 1024 && next) return next();
+          URL.revokeObjectURL(url); resolve(new File([b], 'payment.jpg', { type: 'image/jpeg' })); }, 'image/jpeg', quality);
+      };
+      tryAt(1400, 0.62, () => tryAt(1200, 0.5, () => tryAt(1000, 0.42, null)));
+    };
+    img.src = url;
+  });
+}
 async function submit(){
   const s = S.sel; S.err = ''; S.busy = 'Locking your slot'; render();
   try {
@@ -464,7 +488,7 @@ async function submit(){
     const phone = s.phone.replace(/[\s-]/g, '');
     const { data, error } = await sb.rpc('gz_create_booking_v2', { p_machine: s.m, p_game: s.game, p_start: s.start, p_hours: s.hours, p_players: s.players,
       p_name: s.name.trim(), p_phone: phone, p_amount: due(), p_proof_path: path,
-      p_player_list: others().map(o => ({ name: o.name.trim(), phone: cleanPhone(o.phone) })) });
+      p_player_list: others().map(o => ({ name: o.name.trim(), phone: cleanPhone(o.phone) })), p_txn: (s.txn || '').trim() || null });
     if (error) throw new Error(error.message);
     rememberBooking(data.booking_no, phone, due());
     S.receipt = { booking_no: data.booking_no, machine_id: s.m, game: s.game, start_time: s.start, end_time: s.start + s.hours * H, players: s.players,

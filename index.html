@@ -10,8 +10,9 @@
 <meta property="og:description" content="Four PS5 stations, PS4 and Xbox. Rs 400 an hour for two players. Open 9 AM to 3 AM. Book your slot online.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://404gamingzone.com/">
-<link rel="apple-touch-icon" href="./admin/icon-192.png">
-<link rel="icon" href="./admin/icon.svg" type="image/svg+xml">
+<meta property="og:image" content="https://404gamingzone.com/logo-large.png">
+<link rel="apple-touch-icon" href="./apple-touch-icon.png">
+<link rel="icon" href="./favicon.png" type="image/png">
 <link href="https://fonts.googleapis.com" rel="preconnect"/>
 <link href="https://fonts.gstatic.com" rel="preconnect" crossorigin/>
 <link media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700;12..96,800&display=swap" rel="stylesheet"/>
@@ -61,6 +62,9 @@ section{padding:clamp(64px,10vw,120px) 0}
 .nav-in{max-width:var(--max);margin:0 auto;padding:0 20px;height:64px;display:flex;align-items:center;gap:28px}
 .logo{font-family:'Bricolage Grotesque',sans-serif;font-weight:800;font-size:21px;letter-spacing:-.03em}
 .logo span{color:var(--cyan)}
+.logo{display:flex;align-items:center}.logo img{display:block;height:46px;width:auto}
+.foot-logo{display:block;height:64px;width:auto;margin-bottom:14px}
+@media(max-width:560px){.logo img{height:40px}}
 .links{display:flex;gap:26px;margin-left:auto;font-size:14.5px;font-weight:600;color:var(--dim)}
 .links a:hover{color:var(--text)}
 .nav .btn{min-height:42px;padding:0 20px;font-size:14.5px}
@@ -188,7 +192,7 @@ footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
 <body>
 
 <nav class="nav"><div class="nav-in">
-  <a class="logo" href="#top">404 <span>Gaming Zone</span></a>
+  <a class="logo" href="#top" aria-label="404 Gaming Zone"><img src="./logo.png" alt="404 Gaming Zone" width="360" height="241"></a>
   <div class="links"><a href="#zone">The zone</a><a href="#stations">Stations</a><a href="#pricing">Pricing</a><a href="#booking">Booking</a><a href="#find">Find us</a></div>
   <a class="btn primary" href="./book/">Book a slot</a>
 </div></nav>
@@ -301,7 +305,7 @@ footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
   <div class="cta"><a class="btn primary" href="./book/">Book your slot <span class="arr">→</span></a><a class="btn ghost" href="https://wa.me/923244099700" target="_blank" rel="noopener">Ask on WhatsApp</a></div>
 </div></div></section>
 
-<footer><div class="wrap"><span>© 2026 404 Gaming Zone · Taj Bagh Scheme, Lahore</span><span>Open every day · 9 AM – 3 AM</span></div></footer>
+<footer><div class="wrap" style="display:block"><img class="foot-logo" src="./logo.png" alt="404 Gaming Zone" width="360" height="241" loading="lazy"></div><div class="wrap"><span>© 2026 404 Gaming Zone · Taj Bagh Scheme, Lahore</span><span>Open every day · 9 AM – 3 AM</span></div></footer>
 
 <div class="bar"><a class="btn primary" href="./book/">Book your slot <span class="arr">→</span></a></div>
 

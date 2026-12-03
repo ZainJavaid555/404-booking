@@ -85,7 +85,7 @@ begin
 
   res := gz_create_booking(p_machine, p_game, p_start, p_hours, p_players, p_name, p_phone, p_amount, p_proof_path, case when seen then rd.txn_id end);
   update gz_booking_payments
-     set sender_name = coalesce(snd, case when seen then rd.sender_name end),
+     set sender_name = case when seen and rd.verdict = 'ok' then rd.sender_name else coalesce(snd, rd.sender_name) end,   -- a typed name counts only when one was asked for
          sender_account = case when seen then rd.sender_account end,
          ai_pass = (seen and rd.verdict = 'ok' and coalesce(array_length(rd.flags, 1), 0) = 0),
          ai_read = case when seen then jsonb_build_object('kind', rd.kind, 'txn_id', rd.txn_id, 'amount', rd.amount, 'date', rd.pay_date, 'time', rd.pay_time,

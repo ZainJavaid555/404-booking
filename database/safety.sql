@@ -97,7 +97,6 @@ declare
   i    integer;
   n    integer := 1;
 begin
-  perform set_config('gz.trusted', '1', true);   -- lets this function set the booking link and advance on the session
   select * into b from gz_bookings where id = p_id for update;
   if not found or b.state <> 'confirmed' or b.session_id is not null then return null; end if;
   if exists (select 1 from gz_sessions where machine_id = b.machine_id) then return null; end if;
@@ -119,10 +118,12 @@ begin
     ppl := ppl || jsonb_build_array(jsonb_build_object('name', 'Player ' || i, 'phone', ''));
   end loop;
 
+  perform set_config('gz.trusted', '1', true);   -- only for this one write: the booking link and the advance
   insert into gz_sessions (id, platform, game, players, start_time, end_time, total_ms, paid_hours,
                            hourly_rate, price_segments, started_by, machine_id, booking_id, advance_paid)
   values (sid, coalesce(plat, 'ps5'), b.game, ppl, b.start_time, b.end_time, b.end_time - b.start_time, hrs,
           rate, segs, coalesce(p_who, 'auto'), b.machine_id, b.id, b.paid);
+  perform set_config('gz.trusted', '', true);
   update gz_bookings set session_id = sid where id = b.id;
   return sid;
 end $$;
@@ -142,7 +143,6 @@ declare
   who      text;
 begin
   if auth.uid() is null or not is_staff() then raise exception 'not signed in'; end if;
-  perform set_config('gz.trusted', '1', true);
   if coalesce(p_minutes, 0) = 0 then raise exception 'choose how many minutes'; end if;
   select * into b from gz_bookings where id = p_id for update;
   if not found then raise exception 'no such booking'; end if;
@@ -185,6 +185,7 @@ begin
   update gz_bookings set start_time = ns, end_time = ne, orig_start = base where id = b.id;
 
   if b.session_id is not null then
+    perform set_config('gz.trusted', '1', true);   -- only for this one write
     update gz_sessions
        set start_time = start_time + delta, end_time = end_time + delta,
            price_segments = (select coalesce(jsonb_agg(
@@ -192,6 +193,7 @@ begin
                order by ord), '[]'::jsonb)
              from jsonb_array_elements(price_segments) with ordinality as t(seg, ord))
      where id = b.session_id;
+    perform set_config('gz.trusted', '', true);
   end if;
 
   select name into who from profiles where id = auth.uid();
@@ -212,9 +214,9 @@ declare
   hrs  numeric;
   plat text;
 begin
-  perform set_config('gz.trusted', '1', true);
   select * into b from gz_bookings where id = p_id for update;
   if not found then return; end if;
+  perform set_config('gz.trusted', '1', true);
   hrs := greatest(1, (b.end_time - b.start_time) / 3600000.0);
   select platform into plat from gz_machines where id = b.machine_id;
   if b.session_id is not null then select * into s from gz_sessions where id = b.session_id; end if;
@@ -229,6 +231,7 @@ begin
   end if;
   if b.session_id is not null then delete from gz_sessions where id = b.session_id; end if;
   update gz_bookings set state = 'released', decline_reason = p_reason, decided_by = p_by, decided_at = now() where id = b.id;
+  perform set_config('gz.trusted', '', true);
 end $$;
 revoke all on function gz_close_unplayed(text, text, text) from public, anon, authenticated;
 

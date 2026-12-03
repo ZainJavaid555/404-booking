@@ -234,6 +234,12 @@ Deno.serve(async (req) => {
         }
       }
     }
+    // Nothing reached any phone although phones are registered: give the bookings back,
+    // so the 5-minute retry in the database picks them up again.
+    if (!body?.test && sent === 0 && failed > 0) {
+      const ids = notes.map((n: any) => String(n.tag).replace(/^bk-/, ""));
+      await db.from("gz_bookings").update({ alerted_at: null }).in("id", ids).eq("state", "pending");
+    }
     return json({ bookings: body?.test ? 0 : notes.length, phones: (subs || []).length, sent, failed });
   } catch (e) {
     return json({ error: String((e as Error)?.message || e) }, 500);

@@ -94,10 +94,10 @@ Deno.serve(async (req) => {
                 required: ["kind", "txn_id", "amount", "date", "time", "sender_name", "sender_account", "receiver_name", "receiver_account", "readable", "authenticity", "authenticity_reason"],
               },
             }],
-            tool_choice: { type: "tool", name: "record_payment" },
+            tool_choice: { type: "auto" },   // this model does not allow a forced tool, so the instruction below asks for it
             messages: [{ role: "user", content: [
               { type: "image", source: { type: "base64", media_type: media, data: btoa(bin) } },
-              { type: "text", text: "Check this payment picture: record what it shows and whether it is a real capture." },
+              { type: "text", text: "Check this payment picture. Call the record_payment tool exactly once with what it shows and whether it is a real capture. Do not reply with text." },
             ] }],
           }),
         });

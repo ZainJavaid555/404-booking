@@ -194,10 +194,22 @@ document.addEventListener('submit', async e => {
   if (e.target.id !== 'login') return; e.preventDefault();
   const email = document.getElementById('l-email').value.trim(), password = document.getElementById('l-pass').value;
   S.busy = true; S.err = ''; gate();
-  const { data, error } = await sb.auth.signInWithPassword({ email, password });
+  /* Never sit on "Signing in…" for ever: give up after 20 seconds and say why. */
+  let data = null, error = null;
+  try {
+    const r = await Promise.race([ sb.auth.signInWithPassword({ email, password }),
+      new Promise(ok => setTimeout(() => ok({ data: null, error: { slow: true } }), 20000)) ]);
+    data = r.data; error = r.error;
+  } catch (err) { error = err || { message: 'failed' }; }
   S.busy = false;
-  if (error) { S.err = 'Wrong email or password.'; gate(); return; }
-  await enter(data.user);
+  if (error) {
+    const m = String(error.message || '');
+    S.err = error.slow ? 'Signing in is taking too long. Check the internet. In a Private window the browser may be blocking it: use a normal window, or choose "Reload with Reduced Protections".'
+          : /invalid login|invalid_credentials/i.test(m) || error.status === 400 ? 'Wrong email or password.'
+          : 'Could not sign in (' + (m || 'no connection') + '). Check the internet and try again.';
+    gate(); return;
+  }
+  try { await enter(data.user); } catch (err) { S.err = 'Signed in, but the page could not load (' + (err.message || err) + '). Refresh and try again.'; gate(); }
 });
 async function enter(user){
   const { data, error } = await sb.from('profiles').select('name,role').eq('id', user.id).maybeSingle();
@@ -205,8 +217,8 @@ async function enter(user){
   if (error) { S.err = 'Could not check your account. Check the internet and try again.'; gate(); setTimeout(() => { if (!S.user) enter(user); }, 4000); return; }
   if (!data) { await sb.auth.signOut(); S.err = 'This account has no access. Ask an owner to add you.'; gate(); return; }
   S.user = user; S.role = data.role; S.name = data.name;
-  shell(); await loadBookings(); subscribe(); pushCheck();
-  if (/[?&]tab=bookings/.test(location.search)) show('bookings');
+  shell(); if (/[?&]tab=bookings/.test(location.search)) show('bookings');
+  loadBookings().catch(() => {}); subscribe(); pushCheck();
 }
 
 /* -------------------------------------------------------------- shell */
@@ -232,54 +244,72 @@ function show(tab){
   S.tab = tab; nav();
   ['sessions','snacks','bookings'].forEach(k => document.getElementById('p-' + k).classList.toggle('on', k === tab));
   /* The two existing apps load only when first opened, then stay loaded so timers keep running. */
-  if (tab === 'sessions' && !S.loaded.sessions) { document.getElementById('p-sessions').innerHTML = '<iframe src="./sessions/" title="Sessions"></iframe>'; S.loaded.sessions = true; }
-  if (tab === 'snacks'   && !S.loaded.snacks)   { document.getElementById('p-snacks').innerHTML   = '<iframe src="./snacks/" title="Snacks"></iframe>';  S.loaded.snacks = true; }
+  if (tab === 'sessions' && !S.loaded.sessions) { S.loaded.sessions = true; freshFrame('p-sessions', './sessions/', 'Sessions'); }
+  if (tab === 'snacks'   && !S.loaded.snacks)   { S.loaded.snacks = true; freshFrame('p-snacks', './snacks/', 'Snacks'); }
   if (tab === 'bookings') renderBookings();
 }
 
+/* Open Sessions / Snacks at their newest version. One tiny request asks the server
+   which version it has; the answer goes into the address, so a browser can never
+   show an old saved copy after an update. No answer in 3 seconds: open as usual. */
+async function freshFrame(pane, path, title){
+  let v = '';
+  try {
+    const r = await Promise.race([ fetch(path, { method: 'HEAD', cache: 'no-store' }), new Promise(ok => setTimeout(() => ok(null), 3000)) ]);
+    if (r && r.ok) v = (r.headers.get('etag') || r.headers.get('last-modified') || '').replace(/[^A-Za-z0-9]/g, '').slice(-16);
+  } catch (e) {}
+  document.getElementById(pane).innerHTML = '<iframe src="' + path + (v ? '?v=' + v : '') + '" title="' + title + '"></iframe>';
+}
 /* ----------------------------------------------------------- bookings */
 async function loadBookings(){
   const from = dayStart(-1);
-  /* Never trust the role this page remembered: ask the database who is signed in. */
-  const me = await sb.auth.getUser();
-  const uid = me.data && me.data.user ? me.data.user.id : null;
-  if (me.error && !(me.error.status >= 400 && me.error.status < 500)) return;      /* internet dropped: keep the screen as it is and try again next time */
-  if (!uid || (S.user && uid !== S.user.id)) { location.reload(); return; }
-  const prof = await sb.from('profiles').select('name,role').eq('id', uid).maybeSingle();
-  if (prof.data && (prof.data.role !== S.role || prof.data.name !== S.name)) {
-    S.role = prof.data.role; S.name = prof.data.name;
-    const who = document.querySelector('.who'); if (who) who.textContent = S.name + ' \u00b7 ' + S.role;
-  }
-  const [m, b, ss, hh] = await Promise.all([
+  /* Everything is asked for at once, in one round trip, because each trip to the
+     database can take seconds on a weak connection.
+     Never trust the role this page remembered: the database is asked who is signed in. */
+  const wasUid = S.user && S.user.id;
+  const [me, prof, m, b, ss, hh, pays] = await Promise.all([
+    sb.auth.getUser(),
+    wasUid ? sb.from('profiles').select('name,role').eq('id', wasUid).maybeSingle() : Promise.resolve({ data: null }),
     sb.from('gz_machines').select('*').order('sort'),
     sb.from('gz_bookings').select('*').gte('end_time', from).order('start_time'),
     sb.from('gz_sessions').select('id,machine_id,booking_id,players,game,start_time,end_time'),
-    sb.from('gz_history').select('id,machine_id,booking_id,player_names,player_count,game,start_time,end_time,revenue').gte('end_time', from).not('machine_id', 'is', null).is('booking_id', null)
+    sb.from('gz_history').select('id,machine_id,booking_id,player_names,player_count,game,start_time,end_time,revenue').gte('end_time', from).not('machine_id', 'is', null).is('booking_id', null),
+    /* payments: the database returns nothing here to staff */
+    isOwner() ? sb.from('gz_booking_payments').select('*').neq('status', 'declined').gte('created_at', new Date(from - 10 * 24 * H).toISOString()) : Promise.resolve({ data: [] })
   ]);
+  const uid = me.data && me.data.user ? me.data.user.id : null;
+  if (me.error && !(me.error.status >= 400 && me.error.status < 500)) return;      /* internet dropped: keep the screen as it is and try again next time */
+  if (!uid || (S.user && uid !== S.user.id)) { location.reload(); return; }
+  if (b.error || m.error) return;                                                   /* no answer: keep what is on screen */
+  let roleChanged = false;
+  if (prof.data && (prof.data.role !== S.role || prof.data.name !== S.name)) {
+    roleChanged = prof.data.role !== S.role;
+    S.role = prof.data.role; S.name = prof.data.name;
+    const who = document.querySelector('.who'); if (who) who.textContent = S.name + ' \u00b7 ' + S.role;
+  }
   const nm = v => (v && typeof v === 'object') ? (v.name || '') : (v || '');
   S.sessions = (ss.data || []).filter(x => x.machine_id && !x.booking_id)
       .map(x => ({ ...x, who: nm(x.players && x.players[0]) || 'Walk-in', phone: (x.players && x.players[0] && x.players[0].phone) || '', count: (x.players || []).length || 1, done: false }))
     .concat((hh.data || []).map(x => ({ ...x, who: nm(x.player_names && x.player_names[0]) || 'Walk-in', phone: '', count: x.player_count || 1, done: true })));   /* walk-ins; booked sessions are drawn by their booking */
   S.machines = (m.data || []).filter(x => x.active && x.bookable !== false); S.bookings = b.data || [];
   if (isOwner()) {
-    const p = await sb.from('gz_booking_payments').select('*').eq('status', 'pending');
-    S.payments = p.data || [];
+    const all = pays.data || [], onScreen = new Set(S.bookings.map(x => x.id));
+    S.payments = all.filter(r => r.status === 'pending');
     /* Who paid and the transaction ID for every booking on screen (owners only; the database refuses staff). */
-    const ids = S.bookings.map(x => x.id); S.payInfo = {};
-    for (let i = 0; i < ids.length; i += 150) {
-      const q = await sb.from('gz_booking_payments').select('booking_id,txn_id,sender_name,sender_account,status').in('booking_id', ids.slice(i, i + 150)).neq('status', 'declined');
-      (q.data || []).forEach(r => { if (!S.payInfo[r.booking_id] || r.txn_id) S.payInfo[r.booking_id] = r; });
-    }
-    for (const pay of S.payments) {
-      if (pay.proof_path && !S.urls[pay.proof_path]) {
-        const u = await sb.storage.from('payment-proofs').createSignedUrl(pay.proof_path, 3600);
-        if (u.data) S.urls[pay.proof_path] = u.data.signedUrl;
-        const bk = (b.data || []).find(x => x.id === pay.booking_id);
-        const d = await sb.storage.from('payment-proofs').createSignedUrl(pay.proof_path, 3600, { download: proofName(bk, pay.proof_path) });
-        if (d.data) S.dls[pay.proof_path] = d.data.signedUrl;
-      }
-    }
-  }
+    S.payInfo = {};
+    all.forEach(r => { if (onScreen.has(r.booking_id) && (!S.payInfo[r.booking_id] || r.txn_id)) S.payInfo[r.booking_id] = r; });
+    /* The pictures' links are fetched after the list is on screen, all together. */
+    const need = S.payments.filter(pay => pay.proof_path && !S.urls[pay.proof_path]);
+    if (need.length) Promise.all(need.map(async pay => {
+      const bk = S.bookings.find(x => x.id === pay.booking_id);
+      const [u, d] = await Promise.all([
+        sb.storage.from('payment-proofs').createSignedUrl(pay.proof_path, 3600),
+        sb.storage.from('payment-proofs').createSignedUrl(pay.proof_path, 3600, { download: proofName(bk, pay.proof_path) }) ]);
+      if (u.data) S.urls[pay.proof_path] = u.data.signedUrl;
+      if (d.data) S.dls[pay.proof_path] = d.data.signedUrl;
+    })).then(() => { if (S.tab === 'bookings' && !S.modal && !document.querySelector('#bk input:focus')) renderBookings(); }).catch(() => {});
+  } else { S.payments = []; S.payInfo = {}; }
+  if (roleChanged) setTimeout(loadBookings, 50);           /* role changed while this was loading: read again with the right rights */
   nav(); titleCount(); if (S.tab === 'bookings') renderBookings();
 }
 /* A new booking makes a sound, puts a count in the browser tab title and,

@@ -245,6 +245,7 @@ function proofBox(){
       <div class="field" style="margin-top:8px"><input id="f-sender" placeholder="Account holder's name" maxlength="60" autocomplete="off" value="${esc(s.sender || '')}"></div></div>`;
   const msg = r.verdict === 'duplicate' ? ['This receipt was already used for another booking.', 'Yeh receipt pehle use ho chuki hai. Nayi payment ka screenshot lagaein.']
     : r.why === 'alert' ? ['A notification is not enough. Please upload the payment screen from your bank app, showing the transaction ID with date and time.', 'Sirf notification kaafi nahi. Bank app ki transaction screen ka screenshot lagaein.']
+    : r.why === 'fake' ? ['This does not look like a real screenshot from a bank app. Please upload the actual screenshot of your payment.', 'Yeh asli screenshot nahi lag raha. Apni payment ka asli screenshot lagaein.']
     : r.why === 'old' ? ['This receipt is from an earlier date. Please upload the screenshot of the payment you just made.', 'Yeh purani receipt hai. Abhi wali payment ka screenshot lagaein.']
     : r.why === 'upload' ? ['The screenshot could not be uploaded. Check your internet and choose it again.', 'Screenshot upload nahi hua. Dobara koshish karein.']
     : ['This does not look like a payment screenshot. Please upload the payment screen from your bank app.', 'Yeh payment ka screenshot nahi lag raha. Bank app ki payment screen lagaein.'];

@@ -103,6 +103,12 @@ h2{font-family:'Bricolage Grotesque',sans-serif;font-size:26px;letter-spacing:-.
 .field{margin-top:12px}
 .field label{display:block;font-size:13px;font-weight:600;margin-bottom:6px}
 .field input{width:100%;height:54px;border-radius:14px;border:1.5px solid var(--border-strong);padding:0 16px;background:var(--surface-3);outline:none;font-size:16px}
+.pop{position:fixed;inset:0;z-index:50;background:rgba(11,23,38,.55);display:grid;place-items:center;padding:16px;overflow-y:auto}
+.pop-in{background:#fff;border-radius:22px;padding:22px 20px;max-width:460px;width:100%;text-align:center}
+.pop-ic{width:54px;height:54px;border-radius:50%;margin:0 auto 12px;display:grid;place-items:center;font-size:28px;font-weight:800;color:#92400e;background:#fef3c7}
+.pop-slot{margin-top:12px;font-weight:700;font-size:17px;padding:10px;border-radius:12px;background:#fee2e2;color:#991b1b}
+.pop-keep{margin-top:12px;text-align:left;font-size:14.5px;line-height:1.45;padding:12px;border-radius:12px;background:#d1fae5;color:#065f46}
+.pop-keep .ur{color:#065f46}
 .prow{display:grid;grid-template-columns:1fr 1fr;gap:8px}@media(max-width:420px){.prow{grid-template-columns:1fr}}
 .field input:focus{border-color:var(--accent);box-shadow:0 0 0 4px rgba(8,145,178,.15)}
 .line{display:flex;justify-content:space-between;gap:14px;padding:11px 0;border-bottom:1px solid var(--border);font-size:14.5px}
@@ -213,7 +219,20 @@ async function loadTaken(){
 const app = document.getElementById('app');
 function render(){
   if (S.busy) { app.innerHTML = `<div class="wrap center"><div class="spin"></div><h2>${esc(S.busy)}</h2><p class="sub">This takes a few seconds.</p></div>`; return; }
-  app.innerHTML = S.view === 'home' ? home() : S.view === 'receipt' ? receipt() : S.view === 'grid' ? grid() : S.view === 'mine' ? mine() : builder();
+  app.innerHTML = (S.view === 'home' ? home() : S.view === 'receipt' ? receipt() : S.view === 'grid' ? grid() : S.view === 'mine' ? mine() : builder()) + popup();
+}
+function popup(){
+  if (!S.pop) return '';
+  return `<div class="pop" role="dialog" aria-modal="true"><div class="pop-in">
+    <div class="pop-ic">!</div>
+    <h2>Someone booked this slot first</h2>
+    <span class="ur">Yeh slot abhi kisi aur ne book kar liya</span>
+    <p class="pop-slot">${S.pop.slot}</p>
+    <p class="sub" style="margin-top:10px">Another customer booked it a moment before you, so your booking was <b>not</b> made.</p>
+    <div class="pop-keep"><b>Nothing you entered is lost.</b> Your game, players, names, phone and payment screenshot are still here. If you already sent the advance, it counts for the new time you pick.
+      <span class="ur" style="margin-top:6px">Aap ki maloomat aur screenshot mehfooz hain. Bas doosra time chunein.</span></div>
+    <button class="btn wide" data-a="popok" style="margin-top:16px">Pick another time \u2192</button>
+  </div></div>`;
 }
 const head = () => `<header><div class="brand">404 <span>Gaming Zone</span></div><span class="tag">Build your own slot</span></header>`;
 function home(){
@@ -430,7 +449,12 @@ async function submit(){
     S.sel = fresh(); S.step = 1; S.view = 'receipt';
   } catch (e) {
     S.err = e.message || 'Something went wrong. Please try again.';
-    if (/just taken/.test(S.err)) { S.sel.m = null; S.sel.start = null; S.view = 'grid'; await loadTaken(); }
+    if (/just taken/.test(S.err)) {
+      /* Someone else got this slot first. Say so clearly in a pop-up, then send the
+         customer back to the timetable with everything they typed still in place. */
+      S.pop = { slot: esc(s.m) + ' \u00b7 ' + esc(whenText(s.start, s.start + s.hours * H)) };
+      S.err = ''; S.sel.m = null; S.sel.start = null; S.view = 'grid'; await loadTaken();
+    }
   }
   S.busy = false; render(); window.scrollTo(0, 0);
 }
@@ -438,6 +462,7 @@ document.addEventListener('click', async e => {
   const el = e.target.closest('[data-a]'); if (!el) return;
   const a = el.dataset.a, v = el.dataset.v, s = S.sel; keep();
   const y = window.scrollY, stay = ['hrs2','pl','full'].includes(a);
+  if (a === 'popok') { S.pop = null; render(); window.scrollTo(0, 0); return; }
   if (a === 'start' || a === 'grid') { S.sel = fresh(); S.err = ''; S.view = 'grid'; render(); window.scrollTo(0, 0); await loadTaken(); }
   else if (a === 'mine') { S.busy = 'Loading your bookings'; render(); await loadMine(); S.busy = false; S.find.err = ''; S.view = 'mine'; }
   else if (a === 'open') { S.receipt = (S.mine || []).find(b => String(b.booking_no) === v) || null; S.view = S.receipt ? 'receipt' : 'mine'; }
@@ -452,7 +477,12 @@ document.addEventListener('click', async e => {
   else if (a === 'home') { S.view = 'home'; }
   else if (a === 'gday') { s.day = +v; render(); await loadTaken(); render(); window.scrollTo(0, y); return; }
   else if (a === 'gfilter') { S.gfilter = v || null; render(); window.scrollTo(0, y); return; }
-  else if (a === 'cell') { s.m = el.dataset.m; s.start = +v; s.hours = 1; s.game = S.gfilter; s.fromFilter = !!S.gfilter; S.step = S.gfilter ? 3 : 2; S.view = 'build'; }
+  else if (a === 'cell') { s.m = el.dataset.m; s.start = +v;
+    /* Keep what was already chosen (game, hours) when it still fits this machine, so
+       a customer sent back to the timetable does not have to start again. */
+    const mm = S.machines.find(x => x.id === s.m), keepGame = !S.gfilter && s.game && mm && (mm.games || []).includes(s.game);
+    s.game = S.gfilter || (keepGame ? s.game : null); s.fromFilter = !!S.gfilter; s.hours = s.hours || 1;
+    S.step = s.game ? 3 : 2; S.view = 'build'; }
   else if (a === 'back') {
     /* Came from the timetable: Back returns there, on the same day, not to "Pick your machine". */
     if (S.step <= (s.fromFilter ? 3 : 2)) { s.m = null; s.game = null; s.start = null; s.fromFilter = false; S.view = 'grid'; render(); await loadTaken(); }

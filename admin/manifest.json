@@ -1,11 +1,10 @@
 {
-  "name": "404 Gaming Zone — Session Manager",
-  "short_name": "404 Zone",
-  "start_url": ".",
+  "name": "404 Gaming Zone — Staff",
+  "short_name": "404 Staff",
+  "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "orientation": "portrait",
-  "background_color": "#f0f9ff",
+  "background_color": "#e8eef5",
   "theme_color": "#0891b2",
   "icons": [
     { "src": "./icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },

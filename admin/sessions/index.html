@@ -21,12 +21,17 @@ html.lite *{scroll-behavior:auto!important}
 html.lite .session-card.warning{animation:liteWarn 1.6s steps(1,end) infinite!important}
 html.lite .session-card.ended{animation:liteEnd .9s steps(1,end) infinite!important}
 @keyframes liteWarn{50%{background:#fff3d6}}
+.session-card [data-action="noshow"][hidden]{display:none!important}
 @keyframes liteEnd{50%{background:#ffdcdc}}
 /* Inside the one website the top bar above already shows the name and sign-out,
    so this app shows only its own tabs: one header, not two. */
 html.embedded .topbar .brand,html.embedded .burger-btn,html.embedded .admin-btn,html.embedded .signed-in{display:none!important}
 html.embedded .topbar-inner{padding:6px 8px!important;justify-content:flex-start!important}
 html.embedded .topbar-inner>div{flex:1 1 auto;min-width:0;width:100%}
+html.embedded .topbar-inner>div{align-items:center;gap:8px}
+#embDot{flex:0 0 auto;display:flex;align-items:center;gap:6px;border:0;background:none;padding:8px 4px;font:600 12px/1 inherit;color:#b91c1c;cursor:pointer}
+#embDot i{width:12px;height:12px;border-radius:50%;background:#94a3b8;display:block}
+#embDot.net-ok i{background:#16a34a}#embDot.net-busy i{background:#f59e0b}#embDot.net-bad i{background:#dc2626}
 html.embedded .tabs{display:flex!important;width:100%;max-width:100%!important;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}
 html.embedded .tabs::-webkit-scrollbar{display:none}
 html.embedded .tabs .tab{flex:1 0 auto;white-space:nowrap;justify-content:center}
@@ -4628,6 +4633,16 @@ function paintNetDot(name){
     tag.addEventListener('click', () => showToast(tag.dataset.tip || '', tag.classList.contains('net-bad') ? 'warn' : ''));
   }
   if (txt) txt.textContent = label;
+  /* Inside the staff site the brand (and its light) is hidden, so the same
+     light is shown at the start of the tabs row: green saved, orange saving, red not saved. */
+  if (document.documentElement.classList.contains('embedded')) {
+    let d = document.getElementById('embDot');
+    if (!d) { const tabs = document.querySelector('.topbar .tabs');
+      if (tabs) { d = document.createElement('button'); d.id = 'embDot'; d.type = 'button'; d.innerHTML = '<i></i><span></span>';
+        d.addEventListener('click', () => showToast(d.dataset.tip || '', d.classList.contains('net-bad') ? 'warn' : ''));
+        tabs.parentNode.insertBefore(d, tabs); } }
+    if (d) { d.className = cls; d.dataset.tip = tip; d.title = tip; d.querySelector('span').textContent = cls === 'net-bad' ? label : ''; }
+  }
   const sub = document.querySelector('.sub');
   if (sub) { sub.classList.remove('net-ok','net-busy','net-bad','net-off'); sub.classList.add(cls); }
 }

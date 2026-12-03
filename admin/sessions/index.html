@@ -18,6 +18,38 @@ html.lite *:not(:focus):not(:focus-visible),html.lite *::before,html.lite *::aft
 html.lite *,html.lite *::before,html.lite *::after{transition-duration:.08s!important;will-change:auto!important}
 html.lite .float-obj{filter:none!important;will-change:auto!important}
 html.lite *{scroll-behavior:auto!important}
+/* ---- Busy times: the big view behind the "last 7 days" chart ---- */
+.pl-tap{cursor:pointer}.pl-tap-hint{margin-top:8px;text-align:center;font-size:12px;font-weight:600;color:#0e7490}
+#busyView{position:fixed;inset:0;z-index:9000;background:#eef2f7;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:14px 14px 40px}
+#busyView .bv-in{max-width:980px;margin:0 auto}
+#busyView .bv-top{display:flex;align-items:center;gap:10px;flex-wrap:wrap;position:sticky;top:-14px;background:#eef2f7;padding:10px 0;z-index:2}
+#busyView h2{font-size:22px;margin:0;flex:1 1 auto;color:#0f172a}
+#busyView .bv-x{border:1px solid #cbd5e1;background:#fff;border-radius:12px;padding:10px 16px;font:600 15px inherit;cursor:pointer}
+#busyView .bv-pills{display:flex;gap:6px}#busyView .bv-pills button{border:1px solid #cbd5e1;background:#fff;border-radius:999px;padding:8px 14px;font:600 13px inherit;cursor:pointer;color:#334155}
+#busyView .bv-pills button.on{background:#0f172a;color:#fff;border-color:#0f172a}
+#busyView .bv-card{background:#fff;border:1px solid #dbe3ec;border-radius:16px;padding:16px;margin-top:12px}
+#busyView .bv-card h3{margin:0 0 4px;font-size:16px;color:#0f172a}#busyView .bv-sub{font-size:13px;color:#64748b;margin-bottom:12px}
+#busyView .bv-sum{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:12px}
+#busyView .bv-sum div{background:#fff;border:1px solid #dbe3ec;border-radius:14px;padding:12px 14px}
+#busyView .bv-sum small{display:block;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#64748b;font-weight:700}
+#busyView .bv-sum b{display:block;font-size:19px;margin-top:4px;color:#0f172a}#busyView .bv-sum span{font-size:12.5px;color:#64748b}
+#busyView .bv-days{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;align-items:end;height:190px}
+#busyView .bv-day{display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;min-width:0}
+#busyView .bv-day i{display:block;width:100%;max-width:64px;border-radius:8px 8px 0 0;background:#0891b2;min-height:3px}
+#busyView .bv-day.top i{background:#0f172a}#busyView .bv-day b{font-size:14px;color:#0f172a;margin-bottom:4px}
+#busyView .bv-daylab{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin-top:6px;text-align:center;font-size:12.5px;font-weight:700;color:#334155}
+#busyView .bv-daylab span{display:block;font-weight:500;color:#64748b;font-size:11.5px;margin-top:2px;overflow-wrap:anywhere}
+#busyView table.bv-heat{width:100%;border-collapse:separate;border-spacing:3px;table-layout:fixed}
+#busyView .bv-heat th{font-size:12px;color:#475569;font-weight:700;padding:2px 0}
+#busyView .bv-heat th:first-child,#busyView .bv-heat td:first-child{width:52px;text-align:right;padding-right:6px;font-size:11.5px;color:#64748b;font-weight:600;white-space:nowrap;background:none}
+#busyView .bv-heat td{height:26px;border-radius:6px;text-align:center;font-size:11.5px;font-weight:700;color:#0f172a;background:#f1f5f9}
+#busyView .bv-heat td.pk{outline:2px solid #0f172a}
+#busyView .bv-legend{display:flex;align-items:center;gap:6px;font-size:12px;color:#64748b;margin-top:10px;flex-wrap:wrap}
+#busyView .bv-legend i{width:22px;height:14px;border-radius:4px;display:inline-block}
+#busyView .bv-daily{display:flex;align-items:flex-end;gap:2px;height:120px}
+#busyView .bv-daily i{flex:1 1 0;background:#7dd3e8;border-radius:3px 3px 0 0;min-height:2px}#busyView .bv-daily i.we{background:#0891b2}
+#busyView .bv-msg{padding:40px 10px;text-align:center;color:#64748b;font-size:15px}
+
 html.lite .session-card.warning{animation:liteWarn 1.6s steps(1,end) infinite!important}
 html.lite .session-card.ended{animation:liteEnd .9s steps(1,end) infinite!important}
 @keyframes liteWarn{50%{background:#fff3d6}}
@@ -3737,7 +3769,8 @@ html.embedded .tabs .tab{flex:1 0 auto;white-space:nowrap;justify-content:center
 </div>
 <div class="pl-chart-card">
 <div class="pl-chart-title">Sessions — Last 7 Days</div>
-<div class="pl-sparkwrap"><canvas class="pl-sparkline" height="80" id="plSparkline" width="260"></canvas></div>
+<div class="pl-sparkwrap pl-tap" id="busyOpen" role="button" tabindex="0" title="Open busy days and peak hours"><canvas class="pl-sparkline" height="80" id="plSparkline" width="260"></canvas></div>
+<div class="pl-tap-hint pl-tap" id="busyOpen2">Tap to see busy days and peak hours →</div>
 </div>
 </div>
 <!-- TOOLBAR -->
@@ -8124,6 +8157,95 @@ function getFilteredRange() {
 }
 
 // ====== Improved Stats ======
+
+/* ============================================================
+   Busy times. Opens from the "Sessions — last 7 days" chart.
+   Looks at whole finished days only (today is left out), over the last
+   4, 8 or 12 weeks, so every weekday is counted the same number of times.
+   A day runs 9 AM to 3 AM Pakistan time; after midnight belongs to the night before.
+   ============================================================ */
+const busy = { weeks: 4, cache: {}, loading: false };
+function busyHourLabel(slot){ const h = (9 + slot) % 24; return (h % 12 || 12) + (h < 12 ? ' AM' : ' PM'); }
+async function busyLoad(weeks){
+  const to = bizDayStart(), from = to - weeks * 7 * 86400000;
+  const key = weeks + '|' + to;
+  if (busy.cache[key]) return busy.cache[key];
+  const r = await sb.from('gz_history').select('start_time,end_time,revenue,voided').gte('start_time', from).lt('start_time', to).order('start_time').limit(10000);
+  if (r.error) throw r.error;
+  const HOUR = 3600000, DAY = 86400000, SHIFT = 5 * HOUR - 9 * HOUR;          // Pakistan time, with 9 AM as the start of the day
+  const grid = Array.from({ length: 7 }, () => new Array(18).fill(0));       // [weekday][hour of the open day] = machine-hours
+  const dSess = new Array(7).fill(0), dHours = new Array(7).fill(0), dRev = new Array(7).fill(0);
+  const daily = new Array(weeks * 7).fill(0);
+  let n = 0;
+  (r.data || []).forEach(x => {
+    if (x.voided) return;
+    const st = Number(x.start_time), en = Math.max(st, Number(x.end_time) || st);
+    if (!st || en - st > 14 * HOUR) return;                                     // ignore broken rows
+    const dow = new Date(st + SHIFT).getUTCDay();
+    n++; dSess[dow]++; dHours[dow] += (en - st) / HOUR; dRev[dow] += Number(x.revenue) || 0;
+    const di = Math.floor((st - from) / DAY); if (di >= 0 && di < daily.length) daily[di]++;
+    for (let t = Math.floor((st + SHIFT) / HOUR) * HOUR; t < en + SHIFT; t += HOUR) {
+      const part = (Math.min(en + SHIFT, t + HOUR) - Math.max(st + SHIFT, t)) / HOUR;
+      const slot = Math.floor((t % DAY) / HOUR), wd = new Date(t).getUTCDay();
+      if (slot < 18 && part > 0) grid[wd][slot] += part;
+    }
+  });
+  const out = { weeks, from, to, n, grid, dSess, dHours, dRev, daily };
+  busy.cache[key] = out; return out;
+}
+function busyHtml(d){
+  const W = d.weeks, order = [1, 2, 3, 4, 5, 6, 0], names = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], full = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+  if (!d.n) return '<div class="bv-msg">No finished sessions in the last ' + W + ' weeks yet. This fills in as sessions are ended.</div>';
+  const avgS = d.dSess.map(v => v / W), avgH = d.dHours.map(v => v / W), avgR = d.dRev.map(v => v / W);
+  const best = order.reduce((a, b) => avgH[b] > avgH[a] ? b : a, order[0]), worst = order.reduce((a, b) => avgH[b] < avgH[a] ? b : a, order[0]);
+  const maxS = Math.max(...avgS, 0.01);
+  // average machines in use for each hour, over all days
+  const hourAvg = Array.from({ length: 18 }, (_, s2) => d.grid.reduce((t, row) => t + row[s2], 0) / (W * 7));
+  const hmax = Math.max(...hourAvg, 0.01);
+  // the best 3 hours in a row
+  let pk = 0, pkv = -1; for (let i = 0; i <= 15; i++) { const v = hourAvg[i] + hourAvg[i + 1] + hourAvg[i + 2]; if (v > pkv) { pkv = v; pk = i; } }
+  let quiet = 0, qv = 1e9; for (let i = 0; i <= 15; i++) { const v = hourAvg[i] + hourAvg[i + 1] + hourAvg[i + 2]; if (v < qv) { qv = v; quiet = i; } }
+  const cellMax = Math.max(...d.grid.map(r => Math.max(...r)), 0.01) / W;
+  let top = { v: -1, wd: 0, s: 0 }; d.grid.forEach((r, wd) => r.forEach((v, s2) => { if (v > top.v) top = { v, wd, s: s2 }; }));
+  const one = v => (Math.round(v * 10) / 10).toString();
+  const shade = v => { const k = Math.min(1, v / cellMax); return k < 0.04 ? '#f1f5f9' : 'rgba(8,145,178,' + (0.12 + k * 0.78).toFixed(2) + ')'; };
+  const dmax = Math.max(...d.daily, 1);
+  return `
+  <div class="bv-sum">
+    <div><small>Busiest day</small><b>${full[best]}</b><span>${one(avgS[best])} sessions, ${one(avgH[best])} hours played on average</span></div>
+    <div><small>Quietest day</small><b>${full[worst]}</b><span>${one(avgS[worst])} sessions, ${one(avgH[worst])} hours played on average</span></div>
+    <div><small>Peak time</small><b>${busyHourLabel(pk)} \u2013 ${busyHourLabel(pk + 3)}</b><span>about ${one(pkv / 3)} machines in use on average</span></div>
+    <div><small>Quietest time</small><b>${busyHourLabel(quiet)} \u2013 ${busyHourLabel(quiet + 3)}</b><span>about ${one(qv / 3)} machines in use on average</span></div>
+    <div><small>Busiest single hour</small><b>${names[top.wd]} ${busyHourLabel(top.s)}</b><span>${one(top.v / W)} machines in use on average</span></div>
+    <div><small>Sessions</small><b>${d.n}</b><span>in ${W} weeks \u00b7 ${one(d.n / (W * 7))} a day</span></div>
+  </div>
+  <div class="bv-card"><h3>Average week</h3><div class="bv-sub">Average number of sessions on each day of the week. The darkest bar is the busiest day.</div>
+    <div class="bv-days">${order.map(k => `<div class="bv-day ${k === best ? 'top' : ''}"><b>${one(avgS[k])}</b><i style="height:${Math.max(2, Math.round(avgS[k] / maxS * 100))}%"></i></div>`).join('')}</div>
+    <div class="bv-daylab">${order.map(k => `<div>${names[k]}<span>${one(avgH[k])} hrs${isOwner() ? '<br>' + formatMoney(Math.round(avgR[k])) : ''}</span></div>`).join('')}</div>
+  </div>
+  <div class="bv-card"><h3>Peak timings</h3><div class="bv-sub">Average number of machines in use, for every hour of every weekday. Darker means busier. The outlined box is the busiest hour of the week.</div>
+    <table class="bv-heat"><tr><th></th>${order.map(k => `<th>${names[k]}</th>`).join('')}</tr>
+    ${Array.from({ length: 18 }, (_, s2) => `<tr><td>${busyHourLabel(s2)}</td>${order.map(k => { const v = d.grid[k][s2] / W; return `<td class="${k === top.wd && s2 === top.s ? 'pk' : ''}" style="background:${shade(v)};color:${v / cellMax > 0.6 ? '#fff' : '#0f172a'}">${v >= 0.05 ? one(v) : ''}</td>`; }).join('')}</tr>`).join('')}</table>
+    <div class="bv-legend">Quiet <i style="background:#f1f5f9"></i><i style="background:rgba(8,145,178,.3)"></i><i style="background:rgba(8,145,178,.6)"></i><i style="background:rgba(8,145,178,.9)"></i> Busy \u00b7 times after midnight belong to the night before</div>
+  </div>
+  <div class="bv-card"><h3>Every day, last ${W} weeks</h3><div class="bv-sub">Sessions per day, oldest on the left. Darker bars are Saturday and Sunday. Busiest day had ${dmax} sessions.</div>
+    <div class="bv-daily">${d.daily.map((v, i) => { const wd = new Date(d.from + i * 86400000 + 5 * 3600000).getUTCDay(); return `<i class="${wd === 0 || wd === 6 ? 'we' : ''}" style="height:${Math.round(v / dmax * 100)}%" title="${v} sessions"></i>`; }).join('')}</div>
+  </div>
+  <div class="bv-sub" style="margin-top:12px">Whole finished days only: today is not included. Cancelled (voided) entries are left out.</div>`;
+}
+async function busyOpenView(){
+  let el = document.getElementById('busyView');
+  if (!el) { el = document.createElement('div'); el.id = 'busyView'; document.body.appendChild(el);
+    el.addEventListener('click', e => {
+      if (e.target.closest('.bv-x')) { el.remove(); return; }
+      const b = e.target.closest('[data-weeks]'); if (b) { busy.weeks = +b.dataset.weeks; busyOpenView(); }
+    }); }
+  const head = `<div class="bv-top"><h2>Busy days and peak hours</h2><div class="bv-pills">${[4, 8, 12].map(w => `<button data-weeks="${w}" class="${busy.weeks === w ? 'on' : ''}">${w} weeks</button>`).join('')}</div><button class="bv-x">Close</button></div>`;
+  el.innerHTML = '<div class="bv-in">' + head + '<div class="bv-msg">Loading\u2026</div></div>';
+  try { const d = await busyLoad(busy.weeks); if (document.getElementById('busyView')) el.innerHTML = '<div class="bv-in">' + head + busyHtml(d) + '</div>'; }
+  catch (e) { el.innerHTML = '<div class="bv-in">' + head + '<div class="bv-msg">Could not load (' + escapeHtml(e.message || String(e)) + '). Check the internet and try again.</div></div>'; }
+}
+document.addEventListener('click', e => { if (e.target.closest('#busyOpen, #busyOpen2')) busyOpenView(); });
 function renderStats() {
   const grid = document.getElementById('statsGrid');
   if (!grid) return;

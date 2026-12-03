@@ -103,6 +103,9 @@ h2{font-family:'Bricolage Grotesque',sans-serif;font-size:26px;letter-spacing:-.
 .field{margin-top:12px}
 .field label{display:block;font-size:13px;font-weight:600;margin-bottom:6px}
 .field input{width:100%;height:54px;border-radius:14px;border:1.5px solid var(--border-strong);padding:0 16px;background:var(--surface-3);outline:none;font-size:16px}
+.chk{margin-top:12px;padding:12px 14px;border-radius:14px;font-size:14.5px;line-height:1.4}
+.chk b{display:block}.chk.wait{background:rgba(8,145,178,.10);color:var(--accent-strong)}.chk.good{background:#d1fae5;color:#065f46}
+.chk.ask{background:#fef3c7;color:#78350f}.chk.ask .tiny,.chk.ask .ur{color:#78350f}.chk.bad{background:#fee2e2;color:#991b1b}.chk.bad .ur,.chk.bad .tiny{color:#991b1b}
 .pop{position:fixed;inset:0;z-index:50;background:rgba(11,23,38,.55);display:grid;place-items:center;padding:16px;overflow-y:auto}
 .pop-in{background:#fff;border-radius:22px;padding:22px 20px;max-width:460px;width:100%;text-align:center}
 .pop-ic{width:54px;height:54px;border-radius:50%;margin:0 auto 12px;display:grid;place-items:center;font-size:28px;font-weight:800;color:#92400e;background:#fef3c7}
@@ -198,12 +201,16 @@ const whenText = (start, end) => { const p = pk(start); const late = p.getUTCHou
 
 const S = { view:'home', step:1, machines:[], info:{rate:400,extra:100,advance_pct:50}, taken:[], busy:false, err:'',
             sel:null, receipt:null, mine:[], find:{ no:'', phone:'', err:'' }, fromGrid:false, gfilter:null };
-const fresh = () => ({ m:null, game:null, day:0, start:null, hours:1, players:2, others:[{name:'',phone:''}], name:'', phone:'', txn:'', full:false, file:null, preview:null });
+const fresh = () => ({ m:null, game:null, day:0, start:null, hours:1, players:2, others:[{name:'',phone:''}], name:'', phone:'', sender:'', path:null, read:null, full:false, file:null, preview:null });
 S.sel = fresh();
 const price = () => S.sel.hours * (S.info.rate + Math.max(0, S.sel.players - 2) * S.info.extra);
 const due   = () => S.sel.full ? price() : Math.ceil(price() * S.info.advance_pct / 100);
 const phoneOk = p => /^03[0-9]{9}$/.test(p.replace(/[\s-]/g, ''));
-const ready = () => S.sel.name.trim().length > 1 && phoneOk(S.sel.phone) && !!S.sel.file;
+/* The screenshot must have been checked. If the check found no transaction ID and no
+   sender details, the customer has to say whose account the money came from. */
+const proofOk = () => { const r = S.sel.read; if (!S.sel.file || !S.sel.path || !r || r.working) return false;
+  if (r.verdict === 'ok') return true; if (r.verdict === 'need_name') return (S.sel.sender || '').trim().length >= 3; return false; };
+const ready = () => S.sel.name.trim().length > 1 && phoneOk(S.sel.phone) && proofOk();
 const isTaken = (m, start, end) => S.taken.some(t => t.machine_id === m && start < t.end_time && t.start_time < end);
 
 async function loadBase(){
@@ -225,6 +232,40 @@ const app = document.getElementById('app');
 function render(){
   if (S.busy) { app.innerHTML = `<div class="wrap center"><div class="spin"></div><h2>${esc(S.busy)}</h2><p class="sub">This takes a few seconds.</p></div>`; return; }
   app.innerHTML = (S.view === 'home' ? home() : S.view === 'receipt' ? receipt() : S.view === 'grid' ? grid() : S.view === 'mine' ? mine() : builder()) + popup();
+}
+/* What the customer sees under the upload box after the picture has been checked. */
+function proofBox(){
+  const s = S.sel, r = s.read;
+  if (!s.file || !r) return '';
+  if (r.working) return `<div class="chk wait"><b>Checking your screenshot\u2026</b><span class="ur">Screenshot check ho raha hai. Thora intezar karein.</span></div>`;
+  if (r.verdict === 'ok') return `<div class="chk good"><b>Screenshot accepted \u2713</b>${r.txn_id ? `<div class="tiny">Transaction ID <span class="mono">${esc(r.txn_id)}</span></div>` : ''}</div>`;
+  if (r.verdict === 'need_name') return `<div class="chk ask"><b>Whose account was the money sent from?</b>
+      <div class="tiny">${r.why === 'unread' ? 'We could not read this picture automatically.' : 'Your screenshot does not show a transaction ID or the sender.'} Type the name on the account that paid, so we can match the payment.</div>
+      <span class="ur">Jis account se paise bheje, us account ka naam likhein.</span>
+      <div class="field" style="margin-top:8px"><input id="f-sender" placeholder="Account holder's name" maxlength="60" autocomplete="off" value="${esc(s.sender || '')}"></div></div>`;
+  const msg = r.verdict === 'duplicate' ? ['This receipt was already used for another booking.', 'Yeh receipt pehle use ho chuki hai. Nayi payment ka screenshot lagaein.']
+    : r.why === 'alert' ? ['A notification is not enough. Please upload the payment screen from your bank app, showing the transaction ID with date and time.', 'Sirf notification kaafi nahi. Bank app ki transaction screen ka screenshot lagaein.']
+    : r.why === 'old' ? ['This receipt is from an earlier date. Please upload the screenshot of the payment you just made.', 'Yeh purani receipt hai. Abhi wali payment ka screenshot lagaein.']
+    : r.why === 'upload' ? ['The screenshot could not be uploaded. Check your internet and choose it again.', 'Screenshot upload nahi hua. Dobara koshish karein.']
+    : ['This does not look like a payment screenshot. Please upload the payment screen from your bank app.', 'Yeh payment ka screenshot nahi lag raha. Bank app ki payment screen lagaein.'];
+  return `<div class="chk bad"><b>${msg[0]}</b><span class="ur">${msg[1]}</span><div class="tiny" style="margin-top:6px">Tap the box above to choose another picture.</div></div>`;
+}
+/* Upload the (already shrunk) screenshot, then ask the server to read it. */
+async function checkProof(file){
+  const s = S.sel; s.read = { working: true }; s.path = null; render();
+  try {
+    const path = new Date().toISOString().slice(0, 10) + '/' + (crypto.randomUUID ? crypto.randomUUID() : Date.now() + '-' + Math.random().toString(36).slice(2)) + '.jpg';
+    const up = await sb.storage.from('payment-proofs').upload(path, file, { contentType: 'image/jpeg', upsert: false });
+    if (S.sel.file !== file) return;                       /* the customer already picked a different picture */
+    if (up.error) { s.read = { verdict: 'reject', why: 'upload' }; keep(); render(); return; }
+    s.path = path;
+    let r = null;
+    try { const res = await fetch(CONFIG.SUPABASE_URL + '/functions/v1/booking-alert', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ read: path, amount: due() }) });
+          r = await res.json(); } catch (e) { r = null; }
+    if (S.sel.file !== file) return;
+    s.read = (r && r.verdict) ? r : { verdict: 'need_name', why: 'unread' };
+  } catch (e) { s.read = { verdict: 'reject', why: 'upload' }; }
+  keep(); render();
 }
 function popup(){
   if (!S.pop) return '';
@@ -341,7 +382,7 @@ function builder(){
      <div class="glass card" style="margin-top:12px"><div class="tiny">Send exactly</div><div class="amount">${rs(due())}</div>${acct}</div>
      <label class="up ${s.file ? 'has' : ''}"><input type="file" accept="image/png,image/jpeg,image/webp" id="f-proof" hidden>
       ${s.file ? `${s.preview ? `<img src="${s.preview}" alt="">` : ''}<b>Screenshot added ✓</b><div class="tiny">Tap to change</div>` : `<b>Upload payment screenshot</b><div class="tiny">Tap here and choose the screenshot</div>`}</label>
-     <div class="field"><label for="f-txn">Transaction ID <span style="font-weight:400;color:var(--text-dim)">(if your receipt shows one)</span></label><input id="f-txn" placeholder="The reference number on your payment receipt" maxlength="40" autocomplete="off" value="${esc(s.txn || '')}"></div>
+     ${proofBox()}
      ${S.err ? `<div class="err">${esc(S.err)}</div>` : ''}
      <div class="rules"><div>Pay at least ${S.info.advance_pct}% to book. The rest is paid at the counter.</div><div>Your time starts at the booked time. 30 minutes late without full payment, the seat may go to someone else.</div><div>To cancel, tell us at least 12 hours before.</div></div>`;
   }
@@ -446,15 +487,15 @@ document.addEventListener('input', e => {
   else return;
   const go = document.getElementById('go'); if (go) go.disabled = !namesOk();
 });
-function keep(){ const n = document.getElementById('f-name'), p = document.getElementById('f-phone'), t = document.getElementById('f-txn'); if (n) { S.sel.name = n.value; S.sel.phone = p.value; } if (t) S.sel.txn = t.value;
+function keep(){ const n = document.getElementById('f-name'), p = document.getElementById('f-phone'), t = document.getElementById('f-sender'); if (n) { S.sel.name = n.value; S.sel.phone = p.value; } if (t) S.sel.sender = t.value;
   const q = document.getElementById('q-no'), qp = document.getElementById('q-phone'); if (q) { S.find.no = q.value; S.find.phone = qp.value; } }
-document.addEventListener('input', e => { if (e.target.id === 'f-name' || e.target.id === 'f-phone') { keep(); const go = document.getElementById('go'); if (go) go.disabled = !ready(); } });
+document.addEventListener('input', e => { if (e.target.id === 'f-name' || e.target.id === 'f-phone' || e.target.id === 'f-sender') { keep(); const go = document.getElementById('go'); if (go) go.disabled = !ready(); } });
 document.addEventListener('change', e => {
   if (e.target.id !== 'f-proof' || !e.target.files[0]) return;
   keep(); const f = e.target.files[0];
   if (f.size > 15 * 1024 * 1024) { S.err = 'That image is too large. Please send a normal screenshot.'; render(); return; }
   S.err = '';
-  shrinkImage(f).then(small => { S.sel.file = small; const r = new FileReader(); r.onload = () => { S.sel.preview = r.result; render(); }; r.readAsDataURL(small); })
+  shrinkImage(f).then(small => { S.sel.file = small; S.sel.read = { working: true }; const r = new FileReader(); r.onload = () => { S.sel.preview = r.result; keep(); render(); }; r.readAsDataURL(small); checkProof(small); })
                 .catch(() => { S.err = 'That picture could not be read. Please take the screenshot again.'; render(); });
 });
 /* Make the screenshot small before it is sent: at most 1400 px on its long side,
@@ -481,14 +522,12 @@ function shrinkImage(file){
 async function submit(){
   const s = S.sel; S.err = ''; S.busy = 'Locking your slot'; render();
   try {
-    const ext = (s.file.type.split('/')[1] || 'jpg').replace('jpeg', 'jpg');
-    const path = new Date().toISOString().slice(0, 10) + '/' + (crypto.randomUUID ? crypto.randomUUID() : Date.now() + '-' + Math.random().toString(36).slice(2)) + '.' + ext;
-    const up = await sb.storage.from('payment-proofs').upload(path, s.file, { contentType: s.file.type, upsert: false });
-    if (up.error) throw new Error('The screenshot could not be uploaded. Please try again.');
+    const path = s.path;                                  /* uploaded and checked when the picture was chosen */
+    if (!path) throw new Error('Please choose your payment screenshot again.');
     const phone = s.phone.replace(/[\s-]/g, '');
     const { data, error } = await sb.rpc('gz_create_booking_v2', { p_machine: s.m, p_game: s.game, p_start: s.start, p_hours: s.hours, p_players: s.players,
       p_name: s.name.trim(), p_phone: phone, p_amount: due(), p_proof_path: path,
-      p_player_list: others().map(o => ({ name: o.name.trim(), phone: cleanPhone(o.phone) })), p_txn: (s.txn || '').trim() || null });
+      p_player_list: others().map(o => ({ name: o.name.trim(), phone: cleanPhone(o.phone) })), p_sender: (s.sender || '').trim() || null });
     if (error) throw new Error(error.message);
     rememberBooking(data.booking_no, phone, due());
     S.receipt = { booking_no: data.booking_no, machine_id: s.m, game: s.game, start_time: s.start, end_time: s.start + s.hours * H, players: s.players,

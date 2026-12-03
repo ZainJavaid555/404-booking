@@ -252,7 +252,7 @@ function proofBox(){
 }
 /* Upload the (already shrunk) screenshot, then ask the server to read it. */
 async function checkProof(file){
-  const s = S.sel; s.read = { working: true }; s.path = null; render();
+  const s = S.sel; s.read = { working: true }; s.path = null; s.sender = ''; render();   /* a name typed for an earlier picture must not follow a new one */
   try {
     const path = new Date().toISOString().slice(0, 10) + '/' + (crypto.randomUUID ? crypto.randomUUID() : Date.now() + '-' + Math.random().toString(36).slice(2)) + '.jpg';
     const up = await sb.storage.from('payment-proofs').upload(path, file, { contentType: 'image/jpeg', upsert: false });
@@ -527,7 +527,7 @@ async function submit(){
     const phone = s.phone.replace(/[\s-]/g, '');
     const { data, error } = await sb.rpc('gz_create_booking_v2', { p_machine: s.m, p_game: s.game, p_start: s.start, p_hours: s.hours, p_players: s.players,
       p_name: s.name.trim(), p_phone: phone, p_amount: due(), p_proof_path: path,
-      p_player_list: others().map(o => ({ name: o.name.trim(), phone: cleanPhone(o.phone) })), p_sender: (s.sender || '').trim() || null });
+      p_player_list: others().map(o => ({ name: o.name.trim(), phone: cleanPhone(o.phone) })), p_sender: (s.read && s.read.verdict === 'need_name') ? ((s.sender || '').trim() || null) : null });
     if (error) throw new Error(error.message);
     rememberBooking(data.booking_no, phone, due());
     S.receipt = { booking_no: data.booking_no, machine_id: s.m, game: s.game, start_time: s.start, end_time: s.start + s.hours * H, players: s.players,

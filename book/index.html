@@ -23,6 +23,8 @@ html.lite *{scroll-behavior:auto!important}
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0891b2">
 <title>404 Gaming Zone — Build Your Own Slot</title>
+<link rel="icon" href="../favicon.png" type="image/png">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
 <link href="https://fonts.googleapis.com" rel="preconnect"/>
 <link href="https://fonts.gstatic.com" rel="preconnect" crossorigin/>
 <link media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&family=Bricolage+Grotesque:wght@600;700;800&display=swap" rel="stylesheet"/>
@@ -363,7 +365,7 @@ function popup(){
   </div></div>`;
 }
 const PAY = { bank:'United Bank Limited (UBL)', account:'2431404084433', accountName:'Arslan Saeed', qrName:'404 GAMING ZONE', till:'770393851' };
-const head = () => `<header><div class="brand">404 <span>Gaming Zone</span></div><span class="tag">Build your own slot</span></header>`;
+const head = () => `<header><a class="brand" href="../" aria-label="404 Gaming Zone"><img src="../logo.png" alt="404 Gaming Zone" width="360" height="241" style="display:block;height:44px;width:auto"></a><span class="tag">Build your own slot</span></header>`;
 function home(){
   const saved = savedBookings();
   return `<div class="wrap">${head()}

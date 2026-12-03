@@ -172,7 +172,7 @@ const dayLabel = o => o === 0 ? 'Today' : o === 1 ? 'Tomorrow' : o === -1 ? 'Yes
 const dayDate  = o => { const p = pk(dayStart(o)); return p.getUTCDate() + ' ' + MO[p.getUTCMonth()]; };
 
 const S = { user:null, role:null, name:'', tab:'sessions', loaded:{}, err:'', busy:false,
-            machines:[], bookings:[], sessions:[], payments:[], urls:{}, dls:{}, proofs:{}, day:0, push:false, modal:null, decl:null, appr:null, apprVal:null };
+            machines:[], bookings:[], sessions:[], payments:[], urls:{}, dls:{}, proofs:{}, day:0, push:false, modal:null, decl:null, appr:null, apprVal:null, apprTxn:null };
 const isOwner = () => S.role === 'owner';
 const app = document.getElementById('app');
 
@@ -340,6 +340,7 @@ const stLabel = { pending:'Pending check', confirmed:'Confirmed', declined:'Decl
 function renderBookings(){
   const el = document.getElementById('bk'); if (!el) return;
   const typed = document.getElementById('amt'); if (typed) S.apprVal = typed.value;
+  const typedT = document.getElementById('txn'); if (typedT) S.apprTxn = typedT.value;
   const pend = S.bookings.filter(b => b.state === 'pending');
   const base = dayStart(S.day), end = base + 24 * H;
   const dayRows = S.bookings.filter(b => ['pending','confirmed','completed'].includes(b.state) && b.start_time < end && b.end_time > base);
@@ -357,6 +358,9 @@ function renderBookings(){
         : S.appr === b.id ? `<div class="tag" style="margin-top:14px">How much actually arrived in the account?</div>
            <div class="field" style="margin-top:6px"><input id="amt" inputmode="numeric" value="${esc(S.apprVal != null ? S.apprVal : (p ? p.amount : ''))}" aria-label="Amount received in rupees"></div>
            <div class="meta">Check your bank or wallet first. Type what you really received, even if it is less than they say.</div>
+           <div class="tag" style="margin-top:12px">Transaction ID (from the screenshot or your bank)</div>
+           <div class="field" style="margin-top:6px"><input id="txn" maxlength="40" autocomplete="off" placeholder="e.g. 4821 7730 19" value="${esc(S.apprTxn != null ? S.apprTxn : (p && p.txn_id ? p.txn_id : ''))}" aria-label="Transaction ID"></div>
+           <div class="meta">This is kept forever with the customer's name and number. The screenshot itself is deleted after two days.</div>
            <div class="acts"><button class="btn ok" style="flex:1" data-a="approve2" data-v="${esc(b.id)}">Confirm received</button><button class="btn ghost" data-a="appr" data-v="">Back</button></div>`
         : `<div class="acts"><button class="btn ok" style="flex:1" data-a="appr" data-v="${esc(b.id)}">Approve</button><button class="btn no" data-a="decl" data-v="${esc(b.id)}">Decline</button></div>`}</div>`; }).join('') + `</div>`
      : `<div class="glass empty">All payments checked. New uploads show here by themselves.</div>`);
@@ -398,14 +402,14 @@ async function loadProof(id){
   S.proofs[id] = { loading: true };
   try {
     const b = S.bookings.find(x => x.id === id);
-    const r = await sb.from('gz_booking_payments').select('proof_path,amount,received,status,created_at').eq('booking_id', id).order('created_at', { ascending: false });
-    const pay = (r.data || []).find(x => x.proof_path);
-    if (!pay) { S.proofs[id] = { none: true }; }
+    const r = await sb.from('gz_booking_payments').select('proof_path,amount,received,status,created_at,txn_id').eq('booking_id', id).order('created_at', { ascending: false });
+    const pay = (r.data || []).find(x => x.proof_path), any = (r.data || [])[0];
+    if (!pay) { S.proofs[id] = { none: true, txn: any && any.txn_id, amount: any && any.amount }; }
     else {
       const [u, d] = await Promise.all([
         sb.storage.from('payment-proofs').createSignedUrl(pay.proof_path, 3600),
         sb.storage.from('payment-proofs').createSignedUrl(pay.proof_path, 3600, { download: proofName(b, pay.proof_path) })]);
-      S.proofs[id] = u.data ? { url: u.data.signedUrl, dl: d.data ? d.data.signedUrl : '', amount: pay.amount, status: pay.status } : { none: true };
+      S.proofs[id] = u.data ? { url: u.data.signedUrl, dl: d.data ? d.data.signedUrl : '', amount: pay.amount, status: pay.status, txn: pay.txn_id } : { none: true, txn: pay.txn_id, amount: pay.amount };
     }
   } catch (e) { S.proofs[id] = { none: true }; }
   if (S.modal && S.modal.id === id) modal();
@@ -420,9 +424,9 @@ function modal(){
   const pr = S.proofs[b.id];
   const proofHtml = !isOwner() ? '' : `<div class="tag" style="margin-top:16px">Payment screenshot</div>` + (
     !pr || pr.loading ? `<div class="meta" style="margin-top:6px">Loading\u2026</div>`
-    : pr.none ? `<div class="meta" style="margin-top:6px">No screenshot on this booking.</div>`
+    : pr.none ? `<div class="meta" style="margin-top:6px">${pr.txn ? 'The screenshot has been deleted (kept for two days). The record stays:' : 'No screenshot on this booking.'}</div>${pr.txn ? `<div class="meta mono" style="margin-top:4px;color:var(--text)">Transaction ID ${esc(pr.txn)}</div>` : ''}`
     : `<div class="proofbox"><img src="${esc(pr.url)}" alt="Payment screenshot" data-a="zoom" data-v="${esc(pr.url)}" data-dl="${esc(pr.dl)}" data-back="${esc(b.id)}">
-        <div><div class="meta">Customer said they sent <b style="color:var(--text)">${rs(pr.amount || 0)}</b></div><div class="meta">Tap the picture to see it full size.</div>
+        <div><div class="meta">Customer said they sent <b style="color:var(--text)">${rs(pr.amount || 0)}</b></div>${pr.txn ? `<div class="meta mono" style="color:var(--text)">Transaction ID ${esc(pr.txn)}</div>` : ''}<div class="meta">Tap the picture to see it full size.</div>
         ${pr.dl ? `<a class="btn ghost" style="margin-top:10px;min-height:42px;text-decoration:none" href="${esc(pr.dl)}" download>\u2913 Save image</a>` : ''}</div></div>`);
   const canCancel = isOwner() && ['pending','confirmed'].includes(b.state) && !b.session_id;
   const nowT = Date.now();
@@ -455,14 +459,18 @@ document.addEventListener('click', async e => {
   else if (a === 'out') { await sb.auth.signOut(); location.reload(); }
   else if (a === 'day') { S.day = +v; renderBookings(); }
   else if (a === 'decl') { S.decl = v || null; S.appr = null; renderBookings(); }
-  else if (a === 'appr') { S.appr = v || null; S.apprVal = null; S.decl = null; const t = document.getElementById('amt'); if (t) t.remove(); renderBookings(); const i = document.getElementById('amt'); if (i) i.focus(); }
+  else if (a === 'appr') { S.appr = v || null; S.apprVal = null; S.apprTxn = null; S.decl = null; const t = document.getElementById('amt'); if (t) t.remove(); renderBookings(); const i = document.getElementById('amt'); if (i) i.focus(); }
   else if (a === 'approve2') {
     const raw = (document.getElementById('amt') || {}).value || '', amt = Number(String(raw).replace(/[^0-9.]/g, ''));
     if (!(amt > 0)) { alertBar('Type the amount that actually arrived.'); return; }
+    const txn = ((document.getElementById('txn') || {}).value || '').trim();
+    if (txn.length < 4) { alertBar('Type the transaction ID from the screenshot. It is the record we keep after the picture is deleted.'); return; }
     el.disabled = true;
+    const t = await sb.rpc('gz_set_payment_txn', { p_booking_id: v, p_txn: txn });
+    if (t.error) { alertBar(t.error.message); el.disabled = false; return; }
     const { error } = await sb.rpc('gz_decide_booking', { p_id: v, p_approve: true, p_reason: null, p_amount: amt });
     if (error) { alertBar(error.message); el.disabled = false; return; }
-    S.appr = null; S.apprVal = null; await loadBookings();
+    S.appr = null; S.apprVal = null; S.apprTxn = null; await loadBookings();
   }
   else if (a === 'zoom') { S.modal = { img: v, dl: el.dataset.dl || '', back: el.dataset.back || '' }; modal(); }
   else if (a === 'detail') { S.modal = { id: v }; modal(); loadProof(v); }

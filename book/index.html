@@ -186,12 +186,12 @@ const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp
 const rs  = n => 'Rs ' + Math.round(n).toLocaleString('en-PK');
 const WD = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'], MO = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 const pk  = ms => new Date(ms + PKT);                    // read with getUTC* to get Lahore wall time
-const hl  = ms => { const h = pk(ms).getUTCHours(); return (h % 12 || 12) + ' ' + (h < 12 ? 'AM' : 'PM'); };
+const hl  = ms => { const d = pk(ms), h = d.getUTCHours(), m = d.getUTCMinutes(); return (h % 12 || 12) + (m ? ':' + String(m).padStart(2, '0') : '') + ' ' + (h < 12 ? 'AM' : 'PM'); };
 /* A business day starts at 9 AM Lahore time. Before 9 AM we are still in yesterday's night. */
 function dayStart(offset){
   const now = Date.now(), p = pk(now);
   let base = Date.UTC(p.getUTCFullYear(), p.getUTCMonth(), p.getUTCDate(), OPEN) - PKT;
-  if (now < base) base -= 24 * H;
+  if (now < base && now < base - 24 * H + CLOSE_AFTER * H) base -= 24 * H;     /* before 3 AM we are still in last night; after it, today opens at 9 */
   return base + offset * 24 * H;
 }
 const dayLabel = o => o === 0 ? 'Today' : o === 1 ? 'Tomorrow' : WD[pk(dayStart(o)).getUTCDay()];
@@ -205,10 +205,22 @@ const fresh = () => ({ m:null, game:null, day:0, start:null, hours:1, games:[], 
 S.sel = fresh();
 const price = () => S.sel.hours * (S.info.rate + Math.max(0, S.sel.players - 2) * S.info.extra);
 const due   = () => S.sel.full ? price() : Math.ceil(price() * S.info.advance_pct / 100);
-const phoneOk = p => /^03[0-9]{9}$/.test(p.replace(/[\s-]/g, ''));
+/* Accepts 0300 1234567, +92 300 1234567, 0092 300..., 92300..., 300... and turns them all into 03001234567. */
+const normPhone = v => { let d = String(v || '').replace(/[^0-9+]/g, ''); d = d.replace(/^\+/, '').replace(/^0092/, '92');
+  if (/^92[0-9]{10}$/.test(d)) d = '0' + d.slice(2); else if (/^3[0-9]{9}$/.test(d)) d = '0' + d; return d; };
+const phoneOk = p => /^03[0-9]{9}$/.test(normPhone(p));
+/* Says what is still missing, instead of a grey button with no reason. */
+function missing(){ const s = S.sel, r = s.read;
+  if (s.name.trim().length < 2) return 'Enter your name.';
+  if (!s.phone.trim()) return 'Enter your WhatsApp number.';
+  if (!phoneOk(s.phone)) return 'The phone number should be 11 digits, like 03001234567.';
+  if (!s.path && !(r && r.working)) return r && r.verdict === 'reject' ? '' : 'Upload your payment screenshot.';
+  if (r && r.working) return 'Checking your screenshot\u2026';
+  if (r && r.verdict === 'need_name' && (s.sender || '').trim().length < 3) return 'Type the name on the account that paid.';
+  return ''; }
 /* The screenshot must have been checked. If the check found no transaction ID and no
    sender details, the customer has to say whose account the money came from. */
-const proofOk = () => { const r = S.sel.read; if (!S.sel.file || !S.sel.path || !r || r.working) return false;
+const proofOk = () => { const r = S.sel.read; if (!S.sel.path || !r || r.working) return false;
   if (r.verdict === 'ok') return true; if (r.verdict === 'need_name') return (S.sel.sender || '').trim().length >= 3; return false; };
 const ready = () => S.sel.name.trim().length > 1 && phoneOk(S.sel.phone) && proofOk();
 const isTaken = (m, start, end) => S.taken.some(t => t.machine_id === m && start < t.end_time && t.start_time < end);
@@ -228,8 +240,34 @@ async function loadTaken(){
   if (!error) S.taken = data || [];
 }
 
+/* A weak phone can close this page while the customer is in the bank app.
+   Everything chosen so far is kept on the phone for 2 hours and put back. */
+const DRAFT = 'g404_draft';
+function saveDraft(){
+  try {
+    if (S.view !== 'build' || !S.sel || S.sel.start == null) return;
+    const c = Object.assign({}, S.sel), img = c.preview; c.file = null; c.preview = null;
+    if (c.read && c.read.working) { c.read = null; c.path = null; }
+    localStorage.setItem(DRAFT, JSON.stringify({ at: Date.now(), step: S.step, sel: c }));
+    /* the picture preview is big, so it is written only when it changes */
+    if (c.path && img && draftImg !== c.path) { draftImg = c.path; try { localStorage.setItem(DRAFT + '_img', img); } catch (e) {} }
+  } catch (e) {}
+}
+let draftImg = null;
+function clearDraft(){ draftImg = null; try { localStorage.removeItem(DRAFT); localStorage.removeItem(DRAFT + '_img'); } catch (e) {} }
+function loadDraft(){
+  try {
+    const d = JSON.parse(localStorage.getItem(DRAFT) || 'null');
+    if (!d || !d.sel || Date.now() - d.at > 2 * H || d.sel.start == null || d.sel.start < Date.now() || !S.machines.some(m => m.id === d.sel.m)) { clearDraft(); return false; }
+    S.sel = Object.assign(fresh(), d.sel); S.sel.file = S.sel.path ? { restored: true } : null;
+    if (S.sel.path) { S.sel.preview = localStorage.getItem(DRAFT + '_img') || null; draftImg = S.sel.path; }
+    S.step = Math.max(2, Math.min(5, d.step || 2)); S.view = 'build'; S.restored = true;
+    return true;
+  } catch (e) { return false; }
+}
 const app = document.getElementById('app');
 function render(){
+  saveDraft();
   if (S.busy) { app.innerHTML = `<div class="wrap center"><div class="spin"></div><h2>${esc(S.busy)}</h2><p class="sub">This takes a few seconds.</p></div>`; return; }
   app.innerHTML = (S.view === 'home' ? home() : S.view === 'receipt' ? receipt() : S.view === 'grid' ? grid() : S.view === 'mine' ? mine() : builder()) + popup();
 }
@@ -387,6 +425,7 @@ function builder(){
       ${s.file ? `${s.preview ? `<img src="${s.preview}" alt="">` : ''}<b>Screenshot added ✓</b><div class="tiny">Tap to change</div>` : `<b>Upload payment screenshot</b><div class="tiny">Tap here and choose the screenshot</div>`}</label>
      ${proofBox()}
      ${S.err ? `<div class="err">${esc(S.err)}</div>` : ''}
+     <div class="tiny" id="miss" style="margin-top:10px;color:var(--danger)">${esc(missing())}</div>
      <div class="rules"><div>Pay at least ${S.info.advance_pct}% to book. The rest is paid at the counter.</div><div>Your time starts at the booked time. 30 minutes late without full payment, the seat may go to someone else.</div><div>To cancel, tell us at least 12 hours before.</div></div>`;
   }
   const parts = [s.m, s.game, s.start != null ? whenText(s.start, s.start + s.hours * H) : null, st >= 4 ? s.players + ' player' + (s.players > 1 ? 's' : '') : null].filter(Boolean);
@@ -394,9 +433,10 @@ function builder(){
   return `<div class="wrap">${head()}<div class="prog">${STEPS.map((_, i) => `<i class="${i < st ? 'on' : ''}"></i>`).join('')}</div>
    <div class="tag" style="margin-bottom:8px">Step ${st} of 5 · ${STEPS[st - 1]}</div>${body.replace('</h2>', '</h2><span class="ur">' + UR[st - 1] + '</span>')}</div>
    <div class="bar"><div class="bar-in"><div class="slot"><div class="d"><b>Your slot</b> · ${parts.length ? esc(parts.join(' · ')) : 'nothing picked yet'}</div>${s.start != null ? `<div class="p">${rs(price())}</div>` : ''}</div>
+   ${S.restored ? `<div class="tiny" style="margin:10px 0">\u2713 We kept what you had entered. <a href="#" data-a="start">Start again</a></div>` : ''}
    <div class="row"><button class="btn back" data-a="back" aria-label="Back">←</button><button class="btn" id="go" data-a="next" ${can ? '' : 'disabled'}>${st === 5 ? 'Lock my slot · Slot pakka karein' : 'Continue · Agay'}</button></div></div></div>`;
 }
-const stLabel = { pending:'Verifying payment', confirmed:'Confirmed', declined:'Not confirmed', cancelled:'Cancelled', released:'Seat released', completed:'Completed' };
+const stLabel = { pending:'Verifying payment', confirmed:'Confirmed', declined:'Not confirmed', cancelled:'Cancelled', released:'Missed (no-show)', completed:'Completed' };
 function receipt(){
   const b = S.receipt; if (!b) return home();
   const head2 = b.state === 'confirmed' ? ['Slot confirmed.', 'See you ' + whenText(b.start_time, b.end_time).split(' – ')[0] + '.']
@@ -411,7 +451,7 @@ function receipt(){
     <div class="line"><span>When</span><b>${esc(whenText(b.start_time, b.end_time))}</b></div><div class="line"><span>Players</span><b>${esc(b.players)}</b></div>
     <div class="line"><span>Total</span><b>${rs(b.total)}</b></div>
     <div class="line"><span>${b.state === 'pending' ? 'Sent (being checked)' : 'Paid'}</span><b>${rs(b.state === 'pending' ? (b.claimed || 0) : b.paid)}</b></div>
-    <div class="line"><span>Pay at counter</span><b>${rs(Math.max(0, b.total - (b.state === 'pending' ? (b.claimed || 0) : b.paid)))}</b></div></div>
+    ${['completed','released','declined','cancelled'].includes(b.state) ? '' : `<div class="line"><span>Pay at counter</span><b>${rs(Math.max(0, b.total - (b.state === 'pending' ? (b.claimed || 0) : b.paid)))}</b></div>`}</div>
    <div class="rules"><div>Your time starts at ${hl(b.start_time)}, even if you arrive late.</div><div>To cancel, tell us at least 12 hours before.</div><div>Keep your booking number. You will need it with your phone number.</div></div>
    <a class="btn ghost" style="margin-top:18px;text-decoration:none" href="https://wa.me/${CONFIG.WHATSAPP}?text=${encodeURIComponent('Booking #' + b.booking_no)}" target="_blank" rel="noopener">Message 404 on WhatsApp</a>
    <button class="btn" style="margin-top:10px" data-a="mine">See all my bookings</button>
@@ -480,7 +520,7 @@ setInterval(async () => {
 
 /* The other players: always exactly (players - 1) rows. Names are needed, mobile is optional. */
 function others(){ const s = S.sel; s.others = s.others || []; while (s.others.length < s.players - 1) s.others.push({ name:'', phone:'' }); s.others.length = Math.max(0, s.players - 1); return s.others; }
-const cleanPhone = v => (v || '').replace(/[\s-]/g, '');
+const cleanPhone = v => normPhone(v);
 function namesOk(){ const s = S.sel; return s.name.trim().length >= 2 && others().every(o => o.name.trim().length >= 2 && (!cleanPhone(o.phone) || /^03\d{9}$/.test(cleanPhone(o.phone)))); }
 document.addEventListener('input', e => {
   const t = e.target, s = S.sel;
@@ -492,7 +532,7 @@ document.addEventListener('input', e => {
 });
 function keep(){ const n = document.getElementById('f-name'), p = document.getElementById('f-phone'), t = document.getElementById('f-sender'); if (n) { S.sel.name = n.value; S.sel.phone = p.value; } if (t) S.sel.sender = t.value;
   const q = document.getElementById('q-no'), qp = document.getElementById('q-phone'); if (q) { S.find.no = q.value; S.find.phone = qp.value; } }
-document.addEventListener('input', e => { if (e.target.id === 'f-name' || e.target.id === 'f-phone' || e.target.id === 'f-sender') { keep(); const go = document.getElementById('go'); if (go) go.disabled = !ready(); } });
+document.addEventListener('input', e => { if (e.target.id === 'f-name' || e.target.id === 'f-phone' || e.target.id === 'f-sender') { keep(); const go = document.getElementById('go'); if (go) go.disabled = !ready(); const ms = document.getElementById('miss'); if (ms) ms.textContent = missing(); saveDraft(); } });
 document.addEventListener('change', e => {
   if (e.target.id !== 'f-proof' || !e.target.files[0]) return;
   keep(); const f = e.target.files[0];
@@ -527,15 +567,28 @@ async function submit(){
   try {
     const path = s.path;                                  /* uploaded and checked when the picture was chosen */
     if (!path) throw new Error('Please choose your payment screenshot again.');
-    const phone = s.phone.replace(/[\s-]/g, '');
-    const { data, error } = await sb.rpc('gz_create_booking_v2', { p_machine: s.m, p_game: s.game, p_start: s.start, p_hours: s.hours, p_players: s.players,
+    const phone = normPhone(s.phone);
+    const args = { p_machine: s.m, p_game: s.game, p_start: s.start, p_hours: s.hours, p_players: s.players,
       p_name: s.name.trim(), p_phone: phone, p_amount: due(), p_proof_path: path,
-      p_player_list: others().map(o => ({ name: o.name.trim(), phone: cleanPhone(o.phone) })), p_sender: (s.read && s.read.verdict === 'need_name') ? ((s.sender || '').trim() || null) : null });
+      p_player_list: others().map(o => ({ name: o.name.trim(), phone: cleanPhone(o.phone) })), p_sender: (s.read && s.read.verdict === 'need_name') ? ((s.sender || '').trim() || null) : null };
+    /* If the internet drops after the booking is made but before the answer arrives,
+       ask whether it was made, so the customer is never booked or charged twice. */
+    const made = async () => { try { const r = await sb.rpc('gz_booking_by_proof', { p_path: path, p_phone: phone }); return (r.data && r.data.booking_no) ? r.data : null; } catch (e) { return null; } };
+    let data = s.tried ? await made() : null, error = null;
+    if (!data) {
+      s.tried = true; saveDraft();
+      try { const r = await sb.rpc('gz_create_booking_v2', args); data = r.data; error = r.error; } catch (e) { error = e; }
+      if (error && /fetch|network|load failed|timeout/i.test(error.message || '')) {
+        for (let i = 0; i < 3 && !data; i++) { await new Promise(ok => setTimeout(ok, 2000)); data = await made(); }
+        if (data) error = null;
+        else throw new Error('Your internet dropped before we could confirm. Nothing you entered is lost \u2014 tap "Lock my slot" again. You will not be booked twice.');
+      }
+    }
     if (error) throw new Error(error.message);
     rememberBooking(data.booking_no, phone, due());
     S.receipt = { booking_no: data.booking_no, machine_id: s.m, game: s.game, start_time: s.start, end_time: s.start + s.hours * H, players: s.players,
                   total: data.total, paid: 0, claimed: due(), state: 'pending' };
-    S.sel = fresh(); S.step = 1; S.view = 'receipt';
+    S.sel = fresh(); S.step = 1; S.view = 'receipt'; clearDraft();
   } catch (e) {
     S.err = e.message || 'Something went wrong. Please try again.';
     if (/just taken/.test(S.err)) {
@@ -557,11 +610,11 @@ document.addEventListener('click', async e => {
     S.copied = true; render(); setTimeout(() => { S.copied = false; if (S.view === 'build' && S.step === 5) { keep(); render(); } }, 2500); return;
   }
   if (a === 'popok') { S.pop = null; render(); window.scrollTo(0, 0); return; }
-  if (a === 'start' || a === 'grid') { S.sel = fresh(); S.err = ''; S.view = 'grid'; render(); window.scrollTo(0, 0); await loadTaken(); }
+  if (a === 'start' || a === 'grid') { clearDraft(); S.restored = false; S.sel = fresh(); S.err = ''; S.view = 'grid'; render(); window.scrollTo(0, 0); await loadTaken(); }
   else if (a === 'mine') { S.busy = 'Loading your bookings'; render(); await loadMine(); S.busy = false; S.find.err = ''; S.view = 'mine'; }
   else if (a === 'open') { S.receipt = (S.mine || []).find(b => String(b.booking_no) === v) || null; S.view = S.receipt ? 'receipt' : 'mine'; }
   else if (a === 'find') {
-    const no = parseInt(S.find.no, 10), phone = S.find.phone.replace(/[\s-]/g, '');
+    const no = parseInt(S.find.no, 10), phone = normPhone(S.find.phone);
     if (!no || !phoneOk(phone)) { S.find.err = 'Enter the booking number and an 11-digit phone number.'; }
     else { S.busy = 'Finding your booking'; render();
       const b = await fetchBooking({ no, phone }); S.busy = false;
@@ -569,7 +622,7 @@ document.addEventListener('click', async e => {
       else if (b.gone) S.find.err = 'No upcoming booking found with that number and phone. Past bookings are not kept.';
       else { rememberBooking(no, phone, 0); S.find = { no:'', phone:'', err:'' }; await loadMine(); } }
   }
-  else if (a === 'home') { S.view = 'home'; }
+  else if (a === 'home') { clearDraft(); S.view = 'home'; }
   else if (a === 'gday') { s.day = +v; render(); await loadTaken(); render(); window.scrollTo(0, y); return; }
   else if (a === 'gfilter') { S.gfilter = v || null; render(); window.scrollTo(0, y); return; }
   else if (a === 'cell') { s.m = el.dataset.m; s.start = +v;
@@ -595,7 +648,7 @@ document.addEventListener('click', async e => {
 });
 
 (async () => {
-  try { await loadBase(); render(); }
+  try { await loadBase(); if (loadDraft()) { await loadTaken(); if (isTaken(S.sel.m, S.sel.start, S.sel.start + S.sel.hours * H) && !S.sel.tried) { S.pop = { slot: esc(S.sel.m) + ' \u00b7 ' + esc(whenText(S.sel.start, S.sel.start + S.sel.hours * H)) }; S.sel.m = null; S.sel.start = null; S.view = 'grid'; } } render(); }
   catch (e) { app.innerHTML = `<div class="wrap">${head()}<div class="err">We could not load the booking page. Please check your internet and try again.</div></div>`; }
 })();
 </script>

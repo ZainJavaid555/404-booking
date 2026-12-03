@@ -421,7 +421,10 @@ html.embedded .tabs .tab{flex:1 0 auto;white-space:nowrap;justify-content:center
   }
 
   /* Session card platform/game pills */
-  .session-tags { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+  .session-tags { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin-top: 6px; }
+  .session-tags .tag-break { flex-basis: 100%; height: 0; margin: 0; }   /* games always sit on their own line, so every card looks the same */
+  .session-tags .tag.game { max-width: 100%; }
+  .session-tags .tag.game > span:last-child { white-space: normal; }
   .tag {
     font-family: 'JetBrains Mono', monospace;
     font-size: 10.5px;
@@ -6310,7 +6313,7 @@ function renderUpcoming(){
         <div class="session-players">
           <div class="player-main">${escapeHtml(b.customer_name)}</div>
           <div class="player-extra">Booking #${escapeHtml(String(b.booking_no))} \u00b7 ${b.players || 1} player${(b.players || 1) === 1 ? '' : 's'}</div>
-          <div class="session-tags"><span class="tag machine">${escapeHtml(b.machine_id)}</span>${b.game ? `<span class="tag game">${escapeHtml(b.game)}</span>` : ''}</div>
+          <div class="session-tags"><span class="tag machine">${escapeHtml(b.machine_id)}</span>${b.game ? `<i class="tag-break"></i><span class="tag game">${gameDeckHtml(b.game, 'ps5')}<span>${escapeHtml(splitGames(b.game).join(' \u00b7 '))}</span></span>` : ''}</div>
         </div>
         <div class="up-pill ${b.state === 'pending' ? 'wait' : ''}">${b.state === 'pending' ? 'Payment check' : 'Booked'}</div>
       </div>
@@ -6629,7 +6632,7 @@ function buildSessionCard(s) {
         <div class="session-tags">
           ${s.machineId ? `<span class="tag machine">${escapeHtml(s.machineId)}</span>` : ''}
           <span class="tag plat-${platform}">${PLATFORM_LABEL[platform] || platform.toUpperCase()}</span>
-          ${s.game ? `<span class="tag game">${gameDeckHtml(s.game, s.platform)}<span>${escapeHtml(splitGames(s.game).join(' \u00b7 '))}</span></span>` : ''}
+          ${s.game ? `<i class="tag-break"></i><span class="tag game">${gameDeckHtml(s.game, s.platform)}<span>${escapeHtml(splitGames(s.game).join(' \u00b7 '))}</span></span>` : ''}
         </div>
       </div>
       <div class="session-status" data-r="status"></div>

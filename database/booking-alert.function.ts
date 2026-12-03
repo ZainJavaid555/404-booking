@@ -104,7 +104,7 @@ Deno.serve(async (req) => {
         const j = await ai.json();
         usage = j?.usage || null;
         out = (j?.content || []).find((c: any) => c.type === "tool_use")?.input || null;
-        if (!out) aiErr = String(j?.error?.type || j?.stop_reason || "no_result").slice(0, 60);
+        if (!out) aiErr = String((j?.error?.type || j?.stop_reason || "no_result") + ": " + (j?.error?.message || "")).slice(0, 240);
       } catch (e) { out = null; aiErr = "network"; }
       if (!out) return json({ verdict: "need_name", why: "unread", detail: aiErr });
 

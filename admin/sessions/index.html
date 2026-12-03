@@ -439,6 +439,18 @@ html.embedded .tabs .tab{flex:1 0 auto;white-space:nowrap;justify-content:center
     font-size: 11.5px;
   }
   .tag.game::before { content: none; }
+  .tag.game { height: auto; padding-top: 5px; padding-bottom: 5px; }
+  .game-deck { display: inline-flex; align-items: center; flex: none; padding: 2px 3px 2px 2px; }
+  .game-deck img { width: 26px; height: 35px; border-radius: 5px; object-fit: cover; display: block; background: #1f2937; border: 1.5px solid #fff; outline: 1px solid rgba(15,23,42,.18); margin-left: -11px; transform-origin: 50% 100%; }
+  .game-deck img:first-child { margin-left: 0; }
+  .game-deck:not([data-n="1"]) img:nth-child(odd)  { transform: rotate(-7deg); }
+  .game-deck:not([data-n="1"]) img:nth-child(even) { transform: rotate(6deg) translateY(-1px); }
+  .game-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+  .game-chip.on { border-color: var(--accent); background: rgba(8,145,178,.10); }
+  button.game-chip { cursor: pointer; font-family: inherit; color: inherit; }
+  .game-chip { display: inline-flex; align-items: center; gap: 8px; padding: 5px 8px 5px 6px; border-radius: 12px; border: 1.5px solid var(--border-strong); background: var(--surface-3); font-weight: 600; font-size: 13.5px; }
+  .game-chip img { width: 26px; height: 35px; border-radius: 5px; object-fit: cover; display: block; background: #1f2937; }
+  .game-chip button { border: 0; background: none; cursor: pointer; font-size: 15px; color: var(--text-dim); padding: 2px 4px; }
   .session-game-art { width: 22px; height: 22px; border-radius: 5px; object-fit: cover; display: block; flex: 0 0 22px; border: 1px solid var(--border); }
   .session-game-fallback { width: 22px; height: 22px; display: inline-grid; place-items: center; font-size: 14px; flex: 0 0 22px; }
 
@@ -3604,6 +3616,7 @@ html.embedded .tabs .tab{flex:1 0 auto;white-space:nowrap;justify-content:center
 <label class="label">Game <span class="optional-tag" id="gameReq">— optional</span></label>
 <input autocomplete="off" class="input" id="gameInput" placeholder="e.g. FIFA 24, GTA V, Call of Duty..." type="text">
 <div class="autocomplete" id="gameAutocomplete"></div>
+<div class="game-chips" id="gameChips"></div>
 </input></div>
 <div class="field" data-only="live">
 <div class="toggle-row">
@@ -4275,6 +4288,13 @@ const GAMES_CATALOG = [
   { name: 'FIFA 2026',                          platforms: ['ps5'],       image: './games/fifa_2026.jpg' },
   { name: 'Roblox',                             platforms: ['ps5'],       image: './games/roblox.jpg' },
   { name: 'Astro Bot',                          platforms: ['ps5'],       image: './games/astro_bot.jpg' },
+  // ===== Names used on the booking page (keep in step with the machines' game lists) =====
+  { name: 'GTA 6',                        platforms: ['ps5'], image: null },   // no cover file: a title card is drawn
+  { name: 'FC 26',                        platforms: ['ps5'], image: './games/fifa_2026.jpg' },
+  { name: 'Spider-Man 2',                 platforms: ['ps5'], image: 'https://cdn.cloudflare.steamstatic.com/steam/apps/2651280/library_600x900_2x.jpg' },
+  { name: 'God of War 2',                 platforms: ['ps5'], image: './games/god_of_war_ragnarok.jpg' },
+  { name: "Astro's Playroom",             platforms: ['ps5'], image: null },
+  { name: 'WWE 2K24',                     platforms: ['ps5'], image: null },
   // ===== New PS5 titles =====
   { name: 'GTA V online',                 platforms: ['ps5'], image: 'https://cdn.cloudflare.steamstatic.com/steam/apps/271590/library_600x900_2x.jpg' },
   { name: 'FIFA 2026 online',            platforms: ['ps5'], image: './games/fifa_2026_online.jpg' },
@@ -4313,6 +4333,28 @@ function buildGameImageMap() {
 }
 const GAME_IMAGE_MAP = buildGameImageMap();
 
+/* A game with no cover file still gets its own picture: a title card drawn from
+   its name, in a colour picked from the name so each game looks different. */
+const _tileCache = {};
+function gameTile(name){
+  const key = String(name || '').trim(); if (!key) return DEFAULT_GAME_IMAGE || '';
+  if (_tileCache[key]) return _tileCache[key];
+  let h = 0; for (let i = 0; i < key.length; i++) h = (h * 31 + key.charCodeAt(i)) % 360;
+  const words = key.split(/\s+/), lines = []; let cur = '';
+  words.forEach(w => { if ((cur + ' ' + w).trim().length > 9 && cur) { lines.push(cur); cur = w; } else cur = (cur + ' ' + w).trim(); }); if (cur) lines.push(cur);
+  const shown = lines.slice(0, 4), y0 = 84 - (shown.length - 1) * 11;
+  const esc = t => t.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 160"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="hsl(${h},70%,42%)"/><stop offset="1" stop-color="hsl(${(h + 50) % 360},70%,24%)"/></linearGradient></defs><rect width="120" height="160" fill="url(#g)"/><rect x="6" y="6" width="108" height="148" rx="8" fill="none" stroke="rgba(255,255,255,.35)" stroke-width="2"/>${shown.map((l, i) => `<text x="60" y="${y0 + i * 22}" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-weight="800" font-size="${l.length > 8 ? 15 : 19}" fill="#fff">${esc(l)}</text>`).join('')}</svg>`;
+  return (_tileCache[key] = 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(svg));
+}
+/* "GTA 6, Tekken 8" -> ['GTA 6', 'Tekken 8'] */
+function splitGames(str){ return String(str || '').split(',').map(x => x.trim()).filter(Boolean); }
+/* Covers shown like a small fanned deck of cards: one card per game. */
+function gameDeckHtml(gameStr, platform){
+  const list = splitGames(gameStr); if (!list.length) return '';
+  return `<span class="game-deck" data-n="${Math.min(list.length, 6)}">` + list.slice(0, 6).map(g =>
+    `<img src="${escapeHtml(getGameImage(g, platform))}" alt="${escapeHtml(g)}" title="${escapeHtml(g)}" data-tile="${escapeHtml(gameTile(g))}" onerror="this.onerror=null;this.src=this.dataset.tile">`).join('') + '</span>';
+}
 function getGameImage(gameName, platform) {
   if (!gameName) return DEFAULT_GAME_IMAGE || '';
   const lower = gameName.trim().toLowerCase();
@@ -4326,7 +4368,7 @@ function getGameImage(gameName, platform) {
     g.name.toLowerCase().includes(lower) ||
     lower.includes(g.name.toLowerCase())
   );
-  return (match && match.image) ? match.image : (DEFAULT_GAME_IMAGE || '');
+  return (match && match.image) ? match.image : gameTile(gameName);
 }
 function canonicalGameName(typedName) {
   if (!typedName) return '';
@@ -5445,6 +5487,7 @@ platformChoiceEl.addEventListener('click', e => {
     const stillValid = gamesForPlatform(sessionPlatform).some(g => g.name.toLowerCase() === currentGame);
     if (!stillValid) gameInputEl.value = '';
   }
+  renderGameChips();
   // Refresh the dropdown if it's open / input is focused
   if (gameAutocompleteEl.classList.contains('open') || document.activeElement === gameInputEl) {
     updateGameAutocomplete();
@@ -5654,7 +5697,7 @@ function customEntryMissing(){
   if (!document.getElementById('entryDate')?.value && !entryStart.value) miss.push('date');
   if (!entryStart.value) miss.push('start time');
   if (!entryEnd.value)   miss.push('end time');
-  if (!gameInputEl.value.trim()) miss.push('game');
+  if (!currentGames()) miss.push('game');
   const named = [...playersList.children]
     .some(r => (r.querySelector('.name-input')?.value || '').trim());
   if (!named) miss.push('player name');
@@ -5735,7 +5778,7 @@ function saveCustomEntry() {
   const segs = segmentsFor(sessionPlatform, collected.length, startTs, paidHours);
   const rate = segs[0].rate;
   const revenue = segmentsTotal(segs);
-  const gameRaw = canonicalGameName(gameInputEl.value);
+  const gameRaw = currentGames();
 
   collected.forEach(p => {
     // Build the key with playerKey() rather than by hand. The hand-built copy
@@ -5778,7 +5821,7 @@ function saveCustomEntry() {
 
   // Reset
   rebuildPlayerRows();
-  gameInputEl.value = '';
+  gameInputEl.value = ''; clearSessionGames();
   entryStart.value = '';
   entryEnd.value = '';
   entryHours.value = '1';
@@ -5793,6 +5836,48 @@ function saveCustomEntry() {
   // But Revenue is password-protected — instead, just stay here.
 }
 
+/* More than one game per session: each pick becomes a chip with its cover.
+   Whatever is still typed in the box counts as one more game. */
+let sessionGames = [];
+/* The library: the games on the chosen machine (the same lists the booking page uses).
+   A machine with no list (PS4, Xbox) falls back to this app's own list for that console.
+   Nothing outside the library can be entered. */
+function libraryGames(){
+  try { const m = link.machines.find(x => x.id === sessionMachine); if (m && Array.isArray(m.games) && m.games.length) return m.games.slice(); } catch (e) {}
+  return [];
+}
+function allowedGames(){ const lib = libraryGames(); return lib.length ? lib : gamesForPlatform(sessionPlatform).map(g => g.name); }
+function currentGames(){ return sessionGames.join(', '); }
+function renderGameChips(){
+  const box = document.getElementById('gameChips'); if (!box) return;
+  const lib = libraryGames(), ok = allowedGames().map(g => g.toLowerCase());
+  sessionGames = sessionGames.filter(g => ok.includes(g.toLowerCase()));
+  const card = (g, on, attr) => `<button type="button" class="game-chip ${on ? 'on' : ''}" ${attr}><img src="${escapeHtml(getGameImage(g, sessionPlatform))}" alt="" data-tile="${escapeHtml(gameTile(g))}" onerror="this.onerror=null;this.src=this.dataset.tile"><span>${on ? '\u2713 ' : ''}${escapeHtml(g)}</span></button>`;
+  if (lib.length) {
+    /* Tap to pick, tap again to drop. No typing. */
+    gameInputEl.hidden = true; gameInputEl.value = ''; gameAutocompleteEl.classList.remove('open');
+    box.innerHTML = lib.map(g => card(g, sessionGames.some(x => x.toLowerCase() === g.toLowerCase()), `data-lib-game="${escapeHtml(g)}"`)).join('');
+  } else {
+    gameInputEl.hidden = false;
+    gameInputEl.placeholder = sessionGames.length ? 'Add another game\u2026' : 'Tap to choose from the list';
+    box.innerHTML = sessionGames.map((g, i) => card(g, true, `data-rm-game="${i}"`)).join('');
+  }
+}
+function addSessionGame(name){
+  const hit = allowedGames().find(g => g.toLowerCase() === String(name || '').trim().toLowerCase());
+  if (!hit) { gameInputEl.value = ''; showToast('Pick a game from the list', 'warn'); return; }
+  if (!sessionGames.some(x => x.toLowerCase() === hit.toLowerCase())) sessionGames.push(hit);
+  gameInputEl.value = ''; renderGameChips();
+}
+function clearSessionGames(){ sessionGames = []; renderGameChips(); }
+document.addEventListener('click', e => {
+  const r = e.target.closest('[data-rm-game]'); if (r) { sessionGames.splice(+r.dataset.rmGame, 1); renderGameChips(); return; }
+  const l = e.target.closest('[data-lib-game]'); if (!l) return;
+  const g = l.dataset.libGame, i = sessionGames.findIndex(x => x.toLowerCase() === g.toLowerCase());
+  if (i >= 0) sessionGames.splice(i, 1); else sessionGames.push(g);
+  renderGameChips();
+});
+gameInputEl.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ',') && gameInputEl.value.trim()) { e.preventDefault(); addSessionGame(gameInputEl.value); gameAutocompleteEl.classList.remove('open'); } });
 function updateGameAutocomplete() {
   const q = gameInputEl.value.trim().toLowerCase();
   const platform = sessionPlatform;
@@ -5803,14 +5888,8 @@ function updateGameAutocomplete() {
     .map(g => ({ name: g.name, image: g.image, fromCatalog: true }));
 
   // If user typed something, also include previously-typed games (anything matching)
-  if (q) {
-    const usedMatches = Object.values(state.games)
-      .filter(g => g.name.toLowerCase().includes(q))
-      .filter(g => !catalogMatches.some(c => c.name.toLowerCase() === g.name.toLowerCase()))
-      .map(g => ({ name: g.name, image: getGameImage(g.name), fromCatalog: false, count: g.count }));
-    catalogMatches = [...catalogMatches, ...usedMatches];
-  }
-
+  /* Only games from the library are offered; nothing typed earlier is added back. */
+  catalogMatches = catalogMatches.filter(c => !sessionGames.some(x => x.toLowerCase() === c.name.toLowerCase()));
   const matches = catalogMatches.slice(0, q ? 8 : 12);
   if (!matches.length) { gameAutocompleteEl.classList.remove('open'); return; }
 
@@ -5827,7 +5906,7 @@ function updateGameAutocomplete() {
   gameAutocompleteEl.classList.add('open');
   gameAutocompleteEl.querySelectorAll('.autocomplete-item').forEach(item => {
     item.addEventListener('click', () => {
-      gameInputEl.value = item.dataset.name;
+      addSessionGame(item.dataset.name);
       gameAutocompleteEl.classList.remove('open');
     });
   });
@@ -5987,7 +6066,7 @@ async function startSession() {
   if (firstError) { alert(firstError); return; }
   if (collected.length === 0) { alert('Add at least one player.'); return; }
 
-  const gameRaw = canonicalGameName(gameInputEl.value);
+  const gameRaw = currentGames();
   const now = Date.now();
   // Which machine? Required whenever the machine list is available.
   const machineField = document.getElementById('machineField');
@@ -6076,7 +6155,7 @@ async function startSession() {
   // Reset form
   sessionMachine = null; sessionHours = 1; renderMachineChoice();
   rebuildPlayerRows(); renderHoursChoice();
-  gameInputEl.value = '';
+  gameInputEl.value = ''; clearSessionGames();
   resetCustomStartUI();
 
   // Only invite NEW players (skip ones we've already invited in past sessions)
@@ -6126,7 +6205,7 @@ async function loadMachinesAndBookings(){
   if (!sb || !sbUser) return;
   try {
     const [m, b] = await Promise.all([
-      sb.from('gz_machines').select('id,platform,active,sort').eq('active', true).order('sort'),
+      sb.from('gz_machines').select('id,platform,active,sort,games').eq('active', true).order('sort'),
       sb.from('gz_bookings').select('id,booking_no,machine_id,customer_name,start_time,end_time,state,session_id,game,players,paid,total,orig_start')
         .in('state', ['pending','confirmed']).gt('end_time', Date.now())
     ]);
@@ -6278,6 +6357,7 @@ function renderMachineChoice(){
   }).join('');
   let sel = sessionMachine ? machineNextBooking(sessionMachine) : null;
   if (sel && sel.start_time > now + 12 * 3600000) sel = null;
+  try { renderGameChips(); } catch (e) {}
   hint.textContent = sel ? `${sessionMachine} is booked at ${fmtClock(sel.start_time)} by ${sel.customer_name}. This session must finish before then.` : '';
 }
 document.addEventListener('click', e => {
@@ -6455,7 +6535,7 @@ function buildSessionCard(s) {
         <div class="session-tags">
           ${s.machineId ? `<span class="tag machine">${escapeHtml(s.machineId)}</span>` : ''}
           <span class="tag plat-${platform}">${PLATFORM_LABEL[platform] || platform.toUpperCase()}</span>
-          ${s.game ? `<span class="tag game">${getGameImage(s.game, s.platform) ? `<img class="session-game-art" src="${escapeHtml(getGameImage(s.game, s.platform))}" alt="" onerror="this.onerror=null;this.replaceWith(Object.assign(document.createElement('span'),{className:'session-game-fallback',textContent:'🎮'}))" />` : '<span class="session-game-fallback">🎮</span>'}<span>${escapeHtml(s.game)}</span></span>` : ''}
+          ${s.game ? `<span class="tag game">${gameDeckHtml(s.game, s.platform)}<span>${escapeHtml(splitGames(s.game).join(' \u00b7 '))}</span></span>` : ''}
         </div>
       </div>
       <div class="session-status" data-r="status"></div>
@@ -7642,7 +7722,7 @@ function renderRevenue() {
       const platformLabel = PLATFORM_LABEL[s.platform] || s.platform.toUpperCase();
       const names = s.playerNames.join(', ') || '—';
       const extra = s.game ? `🎯 ${escapeHtml(s.game)}` : '';
-      const imgSrc = getGameImage(s.game, s.platform);
+      const imgSrc = getGameImage(splitGames(s.game)[0] || s.game, s.platform);
       const imgHtml = imgSrc
         ? `<img class="rev-game-img" src="${escapeHtml(imgSrc)}" alt="${escapeHtml(s.game || '')}" onerror="this.classList.add('placeholder');this.removeAttribute('src');this.innerHTML='🎮';" />`
         : `<div class="rev-game-img placeholder" aria-label="Game">🎮</div>`;

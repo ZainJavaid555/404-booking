@@ -126,6 +126,7 @@ tr:last-child td{border-bottom:0}
 .line:last-child{border-bottom:0}.line span{color:var(--text-dim)}.line b{text-align:right}
 .modal{position:fixed;inset:0;z-index:40;background:rgba(15,23,42,.45);backdrop-filter:blur(4px);display:grid;place-items:center;padding:16px}
 .sheet{background:var(--bg);border-radius:22px;padding:22px;width:min(96vw,460px);max-height:92vh;overflow:auto}
+.readbox{margin-top:8px;padding:8px 10px;border-radius:10px;background:rgba(8,145,178,.07)}
 .proofbox{display:flex;gap:12px;align-items:flex-start;margin-top:8px}.proofbox img{width:110px;height:150px;object-fit:cover;border-radius:12px;border:1px solid var(--border-strong);cursor:zoom-in;flex:none}
 .sheet img.full{max-width:100%;border-radius:12px;display:block}
 .more{display:none;font-size:18px;line-height:1;padding:7px 12px}
@@ -352,13 +353,13 @@ function renderBookings(){
       return `<div class="glass card"><div class="proof"><div class="shot">${url ? `<img src="${esc(url)}" alt="Payment screenshot" data-a="zoom" data-v="${esc(url)}" data-dl="${esc(S.dls[p.proof_path] || '')}">` : 'No<br>screenshot'}</div>
        <div style="flex:1;min-width:0"><div class="tag">#${esc(b.booking_no)}</div><h3 style="margin-top:2px">${esc(b.customer_name)}</h3>
        <div class="meta mono">${esc(b.customer_phone)}</div><div class="meta">${esc(b.machine_id)} · ${esc(b.game)} · ${b.players} player${b.players > 1 ? 's' : ''}</div><div class="meta">${esc(when(b))}</div>
-       <div class="meta" style="margin-top:8px">Says they sent <b style="color:var(--text)">${rs(p ? p.amount : 0)}</b> of ${rs(b.total)}</div>
+       <div class="meta" style="margin-top:8px">Says they sent <b style="color:var(--text)">${rs(p ? p.amount : 0)}</b> of ${rs(b.total)}</div>${readHtml(p)}
        ${p && S.dls[p.proof_path] ? `<a class="link" style="display:inline-block;margin-top:8px" href="${esc(S.dls[p.proof_path])}" download>\u2913 Save image</a>` : ''}</div></div>
        ${S.decl === b.id ? `<div class="tag" style="margin-top:14px">Why?</div><div class="acts">${['Payment not received','Wrong amount','Screenshot not clear'].map(r => `<button class="btn no" data-a="decline" data-v="${esc(b.id)}" data-r="${r}">${r}</button>`).join('')}<button class="btn ghost" data-a="decl" data-v="">Cancel</button></div>`
         : S.appr === b.id ? `<div class="tag" style="margin-top:14px">How much actually arrived in the account?</div>
            <div class="field" style="margin-top:6px"><input id="amt" inputmode="numeric" value="${esc(S.apprVal != null ? S.apprVal : (p ? p.amount : ''))}" aria-label="Amount received in rupees"></div>
            <div class="meta">Check your bank or wallet first. Type what you really received, even if it is less than they say.</div>
-           <div class="tag" style="margin-top:12px">Transaction ID (from the screenshot or your bank)</div>
+           <div class="tag" style="margin-top:12px">Transaction ID ${p && p.txn_id ? '(read from the picture, correct it if wrong)' : '(none found in the picture; type it if you can see one)'}</div>
            <div class="field" style="margin-top:6px"><input id="txn" maxlength="40" autocomplete="off" placeholder="e.g. 4821 7730 19" value="${esc(S.apprTxn != null ? S.apprTxn : (p && p.txn_id ? p.txn_id : ''))}" aria-label="Transaction ID"></div>
            <div class="meta">This is kept forever with the customer's name and number. The screenshot itself is deleted after two days.</div>
            <div class="acts"><button class="btn ok" style="flex:1" data-a="approve2" data-v="${esc(b.id)}">Confirm received</button><button class="btn ghost" data-a="appr" data-v="">Back</button></div>`
@@ -396,20 +397,33 @@ function renderBookings(){
 }
 /* Payment screenshots. Only owners can open them (the database refuses anyone else).
    Each one gets two links: one to look at, one that saves the file to the device. */
+/* What the system read from the screenshot, shown to the owner next to the picture. */
+function readHtml(p){
+  if (!p) return '';
+  const r = p.ai_read || {}, bits = [];
+  if (p.txn_id) bits.push('Tx ID <b class="mono" style="color:var(--text)">' + esc(p.txn_id) + '</b>');
+  if (r.amount) bits.push('Rs ' + esc(Number(r.amount).toLocaleString('en-PK')));
+  if (r.date) bits.push(esc(r.date) + (r.time ? ' ' + esc(r.time) : ''));
+  const from = p.sender_name || p.sender_account ? 'From ' + esc([p.sender_name, p.sender_account].filter(Boolean).join(' \u00b7 ')) : '';
+  const to = r.receiver_name || r.receiver_account ? 'To ' + esc([r.receiver_name, r.receiver_account].filter(Boolean).join(' \u00b7 ')) : '';
+  const flags = (r.flags || []).map(f => '<div class="meta" style="color:var(--danger);font-weight:600">\u26a0 ' + esc(f) + '</div>').join('');
+  if (!bits.length && !from && !to && !flags) return '';
+  return `<div class="readbox"><div class="tag">Read from the picture${r.kind ? ' \u00b7 ' + esc(r.kind) : ''}</div>${bits.length ? `<div class="meta">${bits.join(' \u00b7 ')}</div>` : ''}${from ? `<div class="meta">${from}</div>` : ''}${to ? `<div class="meta">${to}</div>` : ''}${flags}</div>`;
+}
 function proofName(b, path){ const ext = (String(path).match(/\.(png|jpe?g|webp)$/i) || ['', 'jpg'])[1]; return '404-payment-' + (b ? b.booking_no + '-' + String(b.customer_name || '').replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '') : 'screenshot') + '.' + ext; }
 async function loadProof(id){
   if (!isOwner() || S.proofs[id]) return;
   S.proofs[id] = { loading: true };
   try {
     const b = S.bookings.find(x => x.id === id);
-    const r = await sb.from('gz_booking_payments').select('proof_path,amount,received,status,created_at,txn_id').eq('booking_id', id).order('created_at', { ascending: false });
+    const r = await sb.from('gz_booking_payments').select('proof_path,amount,received,status,created_at,txn_id,sender_name,sender_account,ai_read').eq('booking_id', id).order('created_at', { ascending: false });
     const pay = (r.data || []).find(x => x.proof_path), any = (r.data || [])[0];
-    if (!pay) { S.proofs[id] = { none: true, txn: any && any.txn_id, amount: any && any.amount }; }
+    if (!pay) { S.proofs[id] = { none: true, txn: any && any.txn_id, amount: any && any.amount, pay: any }; }
     else {
       const [u, d] = await Promise.all([
         sb.storage.from('payment-proofs').createSignedUrl(pay.proof_path, 3600),
         sb.storage.from('payment-proofs').createSignedUrl(pay.proof_path, 3600, { download: proofName(b, pay.proof_path) })]);
-      S.proofs[id] = u.data ? { url: u.data.signedUrl, dl: d.data ? d.data.signedUrl : '', amount: pay.amount, status: pay.status, txn: pay.txn_id } : { none: true, txn: pay.txn_id, amount: pay.amount };
+      S.proofs[id] = u.data ? { url: u.data.signedUrl, dl: d.data ? d.data.signedUrl : '', amount: pay.amount, status: pay.status, txn: pay.txn_id, pay } : { none: true, txn: pay.txn_id, amount: pay.amount, pay };
     }
   } catch (e) { S.proofs[id] = { none: true }; }
   if (S.modal && S.modal.id === id) modal();
@@ -428,6 +442,7 @@ function modal(){
     : `<div class="proofbox"><img src="${esc(pr.url)}" alt="Payment screenshot" data-a="zoom" data-v="${esc(pr.url)}" data-dl="${esc(pr.dl)}" data-back="${esc(b.id)}">
         <div><div class="meta">Customer said they sent <b style="color:var(--text)">${rs(pr.amount || 0)}</b></div>${pr.txn ? `<div class="meta mono" style="color:var(--text)">Transaction ID ${esc(pr.txn)}</div>` : ''}<div class="meta">Tap the picture to see it full size.</div>
         ${pr.dl ? `<a class="btn ghost" style="margin-top:10px;min-height:42px;text-decoration:none" href="${esc(pr.dl)}" download>\u2913 Save image</a>` : ''}</div></div>`);
+  const recordHtml = isOwner() && pr && pr.pay ? readHtml(pr.pay) : '';
   const canCancel = isOwner() && ['pending','confirmed'].includes(b.state) && !b.session_id;
   const nowT = Date.now();
   const playing = b.state === 'confirmed' && !!b.session_id;
@@ -443,7 +458,7 @@ function modal(){
     ${canCancel && S.modal.cancel ? `<div class="tag" style="margin-top:16px">Why is it being cancelled?</div>
       ${b.paid > 0 ? `<div class="meta" style="margin-top:6px">${rs(b.paid)} was received for this booking. Cancelling does not send it back: settle the refund or credit with the customer.</div>` : ''}
       <div class="acts">${['Customer asked to cancel','Customer did not come','Machine not available','Booked by mistake'].map(r => `<button class="btn no" data-a="cancel2" data-v="${esc(b.id)}" data-r="${r}">${r}</button>`).join('')}</div>` : ''}
-    ${proofHtml}
+    ${proofHtml}${recordHtml}
     ${playing ? `<div class="meta" style="margin-top:12px;color:var(--ok);font-weight:600">Session is running. See the Sessions tab.</div>` : ''}
     ${b.state === 'pending' && nowT >= b.start_time - 15 * 60000 ? `<div class="meta" style="margin-top:12px;color:var(--warn);font-weight:600">Payment not approved yet. An owner must approve before the session can start.</div>` : ''}
     ${canStart ? `<button class="btn ok wide" style="margin-top:14px" data-a="startbk" data-v="${esc(b.id)}">Start session on ${esc(b.machine_id)}</button>
@@ -464,10 +479,13 @@ document.addEventListener('click', async e => {
     const raw = (document.getElementById('amt') || {}).value || '', amt = Number(String(raw).replace(/[^0-9.]/g, ''));
     if (!(amt > 0)) { alertBar('Type the amount that actually arrived.'); return; }
     const txn = ((document.getElementById('txn') || {}).value || '').trim();
-    if (txn.length < 4) { alertBar('Type the transaction ID from the screenshot. It is the record we keep after the picture is deleted.'); return; }
+    const payRow = payFor(v), hasSender = !!(payRow && (payRow.sender_name || payRow.sender_account));
+    if (txn.length < 4 && !hasSender) { alertBar('This payment has no transaction ID and no sender name. Type the transaction ID from your bank before approving.'); return; }
     el.disabled = true;
-    const t = await sb.rpc('gz_set_payment_txn', { p_booking_id: v, p_txn: txn });
-    if (t.error) { alertBar(t.error.message); el.disabled = false; return; }
+    if (txn.length >= 4 && txn !== (payRow && payRow.txn_id)) {
+      const t = await sb.rpc('gz_set_payment_txn', { p_booking_id: v, p_txn: txn });
+      if (t.error) { alertBar(t.error.message); el.disabled = false; return; }
+    }
     const { error } = await sb.rpc('gz_decide_booking', { p_id: v, p_approve: true, p_reason: null, p_amount: amt });
     if (error) { alertBar(error.message); el.disabled = false; return; }
     S.appr = null; S.apprVal = null; S.apprTxn = null; await loadBookings();

@@ -64,7 +64,7 @@ Deno.serve(async (req) => {
       let bin = ""; for (let i = 0; i < bytes.length; i += 8192) bin += String.fromCharCode(...bytes.subarray(i, i + 8192));
       const media = path.endsWith(".png") ? "image/png" : path.endsWith(".webp") ? "image/webp" : "image/jpeg";
 
-      let out: any = null, usage: any = null;
+      let out: any = null, usage: any = null, aiErr = "";
       try {
         const ai = await fetch("https://api.anthropic.com/v1/messages", {
           method: "POST",
@@ -104,8 +104,9 @@ Deno.serve(async (req) => {
         const j = await ai.json();
         usage = j?.usage || null;
         out = (j?.content || []).find((c: any) => c.type === "tool_use")?.input || null;
-      } catch (_) { out = null; }
-      if (!out) return json({ verdict: "need_name", why: "unread" });
+        if (!out) aiErr = String(j?.error?.type || j?.stop_reason || "no_result").slice(0, 60);
+      } catch (e) { out = null; aiErr = "network"; }
+      if (!out) return json({ verdict: "need_name", why: "unread", detail: aiErr });
 
       const clean = (v: any, n: number) => (typeof v === "string" && v.trim() ? v.trim().slice(0, n) : null);
       const txn = clean(out.txn_id, 40), sName = clean(out.sender_name, 60), sAcct = clean(out.sender_account, 40);

@@ -24,6 +24,7 @@ html.lite *{scroll-behavior:auto!important}
 <meta name="theme-color" content="#0891b2">
 <meta name="robots" content="noindex">
 <title>404 Gaming Zone</title>
+<link rel="icon" href="../favicon.png" type="image/png">
 <link rel="manifest" href="./manifest.json">
 <link rel="apple-touch-icon" href="./icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -183,7 +184,7 @@ document.addEventListener('click', e => { const m = document.getElementById('men
 /* ------------------------------------------------------------ sign in */
 function gate(){
   app.innerHTML = `<div class="gate"><form class="glass" id="login">
-    <div class="brand" style="font-size:24px">404 <span>Gaming Zone</span></div><div class="tag" style="margin-top:4px">Staff sign in</div>
+    <img src="../logo.png" alt="404 Gaming Zone" width="360" height="241" style="display:block;height:84px;width:auto;margin:0 auto 10px"><div class="tag" style="margin-top:4px;text-align:center">Staff sign in</div>
     <div class="field"><input id="l-email" type="email" placeholder="Email" autocomplete="username" required></div>
     <div class="field"><input id="l-pass" type="password" placeholder="Password" autocomplete="current-password" required></div>
     ${S.err ? `<div class="err">${esc(S.err)}</div>` : ''}

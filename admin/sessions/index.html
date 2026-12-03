@@ -18,6 +18,10 @@ html.lite *:not(:focus):not(:focus-visible),html.lite *::before,html.lite *::aft
 html.lite *,html.lite *::before,html.lite *::after{transition-duration:.08s!important;will-change:auto!important}
 html.lite .float-obj{filter:none!important;will-change:auto!important}
 html.lite *{scroll-behavior:auto!important}
+html.lite .session-card.warning{animation:liteWarn 1.6s steps(1,end) infinite!important}
+html.lite .session-card.ended{animation:liteEnd .9s steps(1,end) infinite!important}
+@keyframes liteWarn{50%{background:#fff3d6}}
+@keyframes liteEnd{50%{background:#ffdcdc}}
 /* Inside the one website the top bar above already shows the name and sign-out,
    so this app shows only its own tabs: one header, not two. */
 html.embedded .topbar .brand,html.embedded .burger-btn,html.embedded .admin-btn,html.embedded .signed-in{display:none!important}
@@ -4737,14 +4741,34 @@ async function flushWrites(){
     // made DURING the upload as already saved, and silently drop it.
     const sessionRows = Object.values(outbox.sessions);
     if (sessionRows.length) {
-      const { error } = await sb.from('gz_sessions').upsert(sessionRows, { onConflict:'id' });
-      if (error) throw error;
-      sessionRows.forEach(r => {
+      const sentOk = r => {
         const sent = JSON.stringify(r);
         mirror.sessions.set(r.id, sent);
         if (JSON.stringify(outbox.sessions[r.id]) === sent) delete outbox.sessions[r.id];
-      });
-      saveOutbox();
+      };
+      const { error } = await sb.from('gz_sessions').upsert(sessionRows, { onConflict:'id' });
+      if (error && isRejection(error)) {
+        // The database refused something in the batch (for example a session that
+        // would run into a booking). Send them one by one so only that one stops.
+        const refused = [];
+        for (const r of sessionRows) {
+          const one = await sb.from('gz_sessions').upsert([r], { onConflict:'id' });
+          if (one.error && isRejection(one.error)) { refused.push({ r, why: one.error.message || 'refused' }); delete outbox.sessions[r.id]; }
+          else if (one.error) throw one.error;
+          else sentOk(r);
+        }
+        saveOutbox();
+        if (refused.length) {
+          try { await loadSessions(); mirror.sessions = new Map(state.sessions.map(x => [x.id, JSON.stringify(sessionToRow(x))])); applyOutboxLocally(); } catch (e) {}
+          setTimeout(() => { rerenderActiveView();
+            alert('Not saved: ' + refused.map(x => ((x.r.players && x.r.players[0] && x.r.players[0].name) || 'session') + ' \u2014 ' + x.why).join('\n')
+              + '\n\nThe screen now shows what is really saved. If you took money for this change, give it back or tell an owner.'); }, 50);
+        }
+      } else {
+        if (error) throw error;
+        sessionRows.forEach(sentOk);
+        saveOutbox();
+      }
     }
 
     const delIds = [...outbox.deletes];
@@ -5312,7 +5336,14 @@ async function manualSyncNow(){
 }
 function disconnectserver(){ cloud.connected = false; if (channel && sb) { try { sb.removeChannel(channel); } catch(e){} channel = null; } }
 
+let rerenderWaiting = false;
+function payBoxOpen(){ return !!document.querySelector('.paysheet-backdrop'); }
+setInterval(() => { if (rerenderWaiting && !payBoxOpen()) { rerenderWaiting = false; rerenderActiveView(); } }, 400);
+/* The session as it is NOW. Card buttons keep an old copy; after any wait
+   (a payment box) the list may have been replaced by a newer one. */
+function liveSession(id){ return state.sessions.find(x => x.id === id) || null; }
 function rerenderActiveView(){
+  if (payBoxOpen()) { rerenderWaiting = true; return; }     // never redraw under a payment box
   if (typeof renderMachineChoice === 'function') renderMachineChoice();
   if (typeof sessionsGrid !== 'undefined' && sessionsGrid) { sessionsGrid.innerHTML = ''; renderSessions(); }
   if (typeof renderPlayersTable === 'function') renderPlayersTable();
@@ -6098,10 +6129,29 @@ async function startSession() {
   }
 
   // PAY FIRST: the session does not exist until the money is in hand.
-  const newSessionId = 'sess_' + Math.random().toString(36).slice(2, 10);
+  // If money was taken a moment ago but the session could not start (machine
+  // taken meanwhile), that payment is kept and only the difference is asked for.
+  const newSessionId = prepaidStart ? prepaidStart.id : 'sess_' + Math.random().toString(36).slice(2, 10);
   const startPrice = segmentsTotal(segmentsFor(sessionPlatform, collected.length, startTime, sessionHours));
-  if (!(await collectFirst(newSessionId, startPrice, 'start', 'New session \u2014 ' + (collected[0]?.name || ''),
-        sessionHours + ' hour' + (sessionHours === 1 ? '' : 's') + ' \u00b7 ' + collected.length + ' player' + (collected.length === 1 ? '' : 's') + ' \u00b7 take the money before the session starts'))) return;
+  const alreadyIn = prepaidStart ? prepaidStart.amount : 0;
+  if (startingNow) return;
+  startingNow = true;
+  try {
+    if (!(await collectFirst(newSessionId, startPrice - alreadyIn, 'start', 'New session \u2014 ' + (collected[0]?.name || ''),
+        sessionHours + ' hour' + (sessionHours === 1 ? '' : 's') + ' \u00b7 ' + collected.length + ' player' + (collected.length === 1 ? '' : 's')
+        + (alreadyIn ? ' \u00b7 ' + formatMoney(alreadyIn) + ' already taken' : ' \u00b7 take the money before the session starts')))) return;
+  } finally { startingNow = false; }
+  if (startPrice > 0) prepaidStart = { id: newSessionId, amount: Math.max(alreadyIn, startPrice) };
+  // The payment box can stay open for a while: check the machine again, and start the clock now, not when the box opened.
+  if (machineField && !machineField.hidden) {
+    const taken = machineSession(sessionMachine), nb2 = machineNextBooking(sessionMachine);
+    if (taken || (nb2 && nb2.start_time < plannedStart() + sessionLenMs())) {
+      alert(sessionMachine + ' was taken while you were taking the payment.\n\nThe money is recorded. Pick another machine and tap Start again \u2014 you will not be asked to pay twice.');
+      renderMachineChoice(); return;
+    }
+  }
+  if (!customStartToggle.checked) startTime = Date.now();
+  prepaidStart = null;
 
   // Determine which players are new vs returning BEFORE saving
   const newPlayers = [];
@@ -6172,6 +6222,7 @@ async function startSession() {
    run), the picker stays hidden and sessions work as they always did.
    ============================================================ */
 let sessionMachine = null;
+var prepaidStart = null, startingNow = false;
 const link = { machines: [], bookings: [], ready: false };
 const fmtClock = ts => formatTime(ts);
 function machineSession(id){ return state.sessions.find(x => x.machineId === id) || null; }
@@ -6375,23 +6426,51 @@ document.addEventListener('click', e => {
 const payLedger = {};                       // session id -> { cash, online } taken at the counter so far
 function paidAtCounter(s){ return payLedger[s && s.id] || { cash:0, online:0 }; }
 function sessionPaidTotal(s){ const p = paidAtCounter(s); return Math.max(0, Math.round(Number(s.advance) || 0)) + p.cash + p.online; }
+let ledgerTried = false; let ledgerOk = false;                        // false until the payments list has really loaded
+const PAY_RETRY_KEY = 'gz_pay_retry';
+function payRetryList(){ try { return JSON.parse(localStorage.getItem(PAY_RETRY_KEY) || '[]'); } catch (e) { return []; } }
+async function flushPayRetry(){
+  const list = payRetryList(); if (!list.length || !sb || !sbUser) return;
+  const left = [];
+  for (const row of list) {
+    const r = await sb.from('gz_session_payments').insert(row);
+    if (r.error && r.error.code !== '23505' && !isRejection(r.error)) left.push(row);     // still no internet: keep it
+  }
+  try { localStorage.setItem(PAY_RETRY_KEY, JSON.stringify(left)); } catch (e) {}
+}
 async function loadPayLedger(){
-  if (!sb || !sbUser) return;
+  if (!sb || !sbUser) return false;
+  try { await flushPayRetry(); } catch (e) {}
   const ids = state.sessions.map(x => x.id);
-  if (!ids.length) { Object.keys(payLedger).forEach(k => delete payLedger[k]); return; }
+  if (!ids.length) { Object.keys(payLedger).forEach(k => delete payLedger[k]); ledgerOk = true; return true; }
   try {
     const r = await sb.from('gz_session_payments').select('session_id,cash,online').in('session_id', ids);
     if (r.error) throw r.error;
     Object.keys(payLedger).forEach(k => delete payLedger[k]);
     (r.data || []).forEach(x => { const p = payLedger[x.session_id] || (payLedger[x.session_id] = { cash:0, online:0 }); p.cash += Number(x.cash) || 0; p.online += Number(x.online) || 0; });
+    ledgerOk = true;
     state.sessions.forEach(x => { const c = sessionsGrid.querySelector(`.session-card[data-id="${x.id}"]`); if (c) refreshSessionCard(c, x); });
-  } catch (e) { console.warn('payments not loaded', e); }
+    return true;
+  } catch (e) { console.warn('payments not loaded', e); ledgerOk = false; return false; }
+  finally { ledgerTried = true; }
 }
-async function recordPay(sessionId, kind, cash, online){
+async function recordPay(sessionId, kind, cash, online, later){
   if (!sb || !sbUser) { alert('Not signed in, so the payment cannot be recorded. Sign in and try again.'); return false; }
-  const row = { session_id: sessionId, kind, cash: Math.round(cash) || 0, online: Math.round(online) || 0, staff: currentUserLabel() };
-  const r = await sb.from('gz_session_payments').insert(row);
-  if (r.error) { alert('The payment could not be recorded (' + r.error.message + '). Check the internet and try again. Nothing has been changed.'); return false; }
+  // `ref` makes the line unique: if the answer is lost and we send it again, it is stored once.
+  const row = { session_id: sessionId, kind, cash: Math.round(cash) || 0, online: Math.round(online) || 0, staff: currentUserLabel(),
+                ref: 'p_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10) };
+  let r = { error: { message: 'no answer' } };
+  for (let i = 0; i < 2; i++) {
+    try { r = await sb.from('gz_session_payments').insert(row); } catch (e) { r = { error: e }; }
+    if (!r.error || r.error.code === '23505') { r = {}; break; }        // 23505 = it was saved the first time
+    if (isRejection(r.error)) break;
+  }
+  if (r.error && later && !isRejection(r.error)) {
+    // Ending a session must work without internet: keep the line and send it when the internet is back.
+    try { localStorage.setItem(PAY_RETRY_KEY, JSON.stringify(payRetryList().concat([row]))); } catch (e) {}
+    r = {};
+  }
+  if (r.error) { alert('The payment could not be recorded (' + (r.error.message || r.error) + '). Check the internet and try again. Nothing has been changed.'); return false; }
   const p = payLedger[sessionId] || (payLedger[sessionId] = { cash:0, online:0 });
   p.cash += row.cash; p.online += row.online;
   return true;
@@ -6570,6 +6649,7 @@ function buildSessionCard(s) {
       </div>
       <button class="btn btn-danger" data-action="end">End now</button>
     </div>
+    <button class="btn btn-ghost btn-sm" data-action="noshow" hidden style="width:100%;margin-top:8px">Customer didn\u2019t come (no-show)</button>
     <div class="add-player-row" data-r="addplayer">
       <div class="add-player-btns">
         <button class="btn btn-ghost" data-action="add-player">+ Add player</button>
@@ -6640,6 +6720,7 @@ function buildSessionCard(s) {
     // PAY FIRST: the extra player's share for the time that is left.
     const extraPrice = gamingFor(s.players.length + 1) - sessionRevenue(s);
     if (!(await collectFirst(s.id, extraPrice, 'player', 'Add player \u2014 ' + name, 'Take the money before adding the player'))) return;
+    if (!(s = liveSession(s.id))) { alert('This session was ended on another device while you were taking the payment. The payment is recorded \u2014 tell an owner.'); rerenderActiveView(); return; }
     s.players.push({ name, phone: '' });
     repricePlayers(); closePlayerPanels();
     showToast(name + ' added \u2014 ' + s.players.length + ' players now');
@@ -6660,6 +6741,7 @@ function buildSessionCard(s) {
     const lessBill = gamingFor(s.players.length - 1);
     const backPlayer = Math.min(sessionRevenue(s) - lessBill, sessionPaidTotal(s) - (lessBill + snackTotal(s.id)));
     if (!(await refundFirst(s, backPlayer, 'Remove player \u2014 ' + (s.players[idx]?.name || '')))) { closePlayerPanels(); return; }
+    if (!(s = liveSession(s.id))) { rerenderActiveView(); return; }
     const gone = s.players.splice(idx, 1)[0];
     repricePlayers(); closePlayerPanels();
     showToast((gone?.name || 'Player') + ' removed \u2014 ' + s.players.length + ' player' + (s.players.length > 1 ? 's' : '') + ' now');
@@ -6712,6 +6794,8 @@ function buildSessionCard(s) {
       addMenu.hidden = true; addWrap.classList.remove('open');
       const addPrice = pieces.reduce((n, x) => n + x.rate * x.hours, 0);
       if (!(await collectFirst(s.id, addPrice, 'time', 'Add ' + (mins === 30 ? '30 minutes' : (mins / 60) + ' hour' + (mins === 60 ? '' : 's')) + ' \u2014 ' + (s.players[0]?.name || ''), 'Take the money before adding the time'))) return;
+      if (!(s = liveSession(s.id))) { alert('This session was ended on another device while you were taking the payment. The payment is recorded \u2014 tell an owner.'); rerenderActiveView(); return; }
+      if (!Array.isArray(s.priceSegments) || !s.priceSegments.length) s.priceSegments = sessionPriceSegments(s);
       pieces.forEach(x => s.priceSegments.push(x));
       s.paidHours = s.priceSegments.reduce((n, seg) => n + (Number(seg.hours) || 1), 0);
       s.hourlyRate = Number(s.priceSegments[0]?.rate) || s.hourlyRate;
@@ -6746,8 +6830,11 @@ function buildSessionCard(s) {
     const lastPrice = (Number(last.rate) || 0) * (Number(last.hours) || 1);
     const backUndo = Math.min(lastPrice, sessionPaidTotal(s) - (sessionRevenue(s) - lastPrice + snackTotal(s.id)));
     if (!(await refundFirst(s, backUndo, 'Undo added time \u2014 ' + (s.players[0]?.name || '')))) return;
-    segs.pop();
-    s.paidHours = segs.reduce((n, seg) => n + (Number(seg.hours) || 1), 0);
+    if (!(s = liveSession(s.id))) { rerenderActiveView(); return; }
+    const segsNow = Array.isArray(s.priceSegments) ? s.priceSegments : [];
+    if (segsNow.length < 2 || !segsNow[segsNow.length - 1].added) { rerenderActiveView(); return; }
+    segsNow.pop();
+    s.paidHours = segsNow.reduce((n, seg) => n + (Number(seg.hours) || 1), 0);
     s.endTime -= ms; s.totalMs -= ms;
     state.warnedNotified.delete(s.id); state.endedNotified.delete(s.id);
     persistNow();
@@ -6760,15 +6847,40 @@ function buildSessionCard(s) {
   card.querySelector('[data-r="paid"]').addEventListener('click', async e => {
     if (!e.target.closest('[data-action="collect"]')) return;
     const owed = Math.round(sessionRevenue(s) + snackTotal(s.id) - sessionPaidTotal(s));
-    if (await collectFirst(s.id, owed, 'balance', 'Collect \u2014 ' + (s.players[0]?.name || ''), 'Money still owed on this session')) refreshSessionCard(card, s);
+    if (await collectFirst(s.id, owed, 'balance', 'Collect \u2014 ' + (s.players[0]?.name || ''), 'Money still owed on this session')) { if ((s = liveSession(s.id))) refreshSessionCard(card, s); }
   });
+  // A booked session nobody came for: free the machine, keep the advance, record nothing else.
+  card.querySelector('[data-action="noshow"]').addEventListener('click', async e => {
+    const btn = e.currentTarget;
+    if (!s.bookingId || btn.disabled) return;
+    if (!confirm('Mark ' + (s.players[0]?.name || 'this booking') + ' as a no-show?\n\n\u2022 ' + (s.machineId || 'The machine') + ' becomes free now\n\u2022 The advance of ' + formatMoney(Math.round(Number(s.advance) || 0)) + ' is kept and recorded\n\u2022 Nothing more is collected\n\nThis cannot be undone.')) return;
+    btn.disabled = true;
+    try {
+      const r = await sb.rpc('gz_no_show', { p_id: s.bookingId });
+      if (r.error) throw r.error;
+      state.sessions = state.sessions.filter(x => x.id !== s.id);
+      mirror.sessions.delete(s.id); delete outbox.sessions[s.id]; saveOutbox();     // the database removed it; nothing to send
+      state.warnedNotified.delete(s.id); state.endedNotified.delete(s.id); stopEndBeep();
+      card.remove(); updateActiveBadge(); rerenderActiveView();
+      showToast('Marked as no-show \u2014 machine is free');
+    } catch (err) { btn.disabled = false; alert('Could not mark as no-show: ' + (err.message || err)); }
+  });
+  let ending = false;
   card.querySelector('[data-action="end"]').addEventListener('click', async () => {
+    if (ending) return;                      // a second tap does nothing
+    ending = true;
+    try { await endFlow(); } finally { ending = false; }
+  });
+  async function endFlow(){
     stopEndBeep();
+    // the latest payments and snacks, including anything taken on another device
+    const [ledgerFresh] = await Promise.all([ loadPayLedger(), loadSnackTabs().catch(() => null) ]);
+    if (!(s = liveSession(s.id))) { rerenderActiveView(); return; }
+    if (!ledgerFresh && !confirm('The internet is down, so the payments taken earlier could not be checked.\n\nThis device knows of ' + formatMoney(sessionPaidTotal(s)) + ' already paid. If the customer paid more than that on another phone, cancel and try again in a moment.\n\nContinue anyway?')) return;
     const snacks = snackTotal(s.id);
     const gaming = sessionRevenue(s);
     const bill = gaming + snacks;
     const adv = Math.max(0, Math.min(Math.round(Number(s.advance) || 0), bill));   // paid online when booking
-    await loadPayLedger();                  // the latest payments, including snacks taken on another device
     const counter = paidAtCounter(s), pre = Math.round(counter.cash + counter.online);
     const due = Math.max(0, Math.round(bill - adv - pre));
     const parts = [];
@@ -6781,7 +6893,8 @@ function buildSessionCard(s) {
       parts.length ? parts.join('  \u00b7  ') : null,
       due);
     if (!pay) return;                       // cancelled: nothing is ended
-    if (due > 0) recordPay(s.id, 'balance', pay.cash, pay.online).catch(() => {});
+    if (!(s = liveSession(s.id))) { rerenderActiveView(); return; }      // ended on another device meanwhile
+    if (due > 0 && !(await recordPay(s.id, 'balance', pay.cash, pay.online, true))) return;
     if (adv || pre) {
       // What was collected now, plus everything taken earlier, is the whole bill on record.
       const c = Math.max(0, Math.round((Number(pay.cash) || 0) + counter.cash)), o = Math.max(0, Math.round((Number(pay.online) || 0) + counter.online + adv));
@@ -6794,7 +6907,7 @@ function buildSessionCard(s) {
     persistNow();
     card.remove();
     updateActiveBadge();
-  });
+  }
 
   return card;
 }
@@ -6836,12 +6949,21 @@ function refreshSessionCard(card, s) {
   const snacksPrice = snackTotal(s.id);
   const totalPrice  = gamingPrice + snacksPrice;
   const paidEl = card.querySelector('[data-r="paid"]');
-  if (paidEl) {
-    const paidNow = sessionPaidTotal(s), owedNow = Math.round(totalPrice - paidNow), key = paidNow + '|' + owedNow;
+  const nsBtn = card.querySelector('[data-action="noshow"]');
+  if (nsBtn) {
+    const pc = paidAtCounter(s);
+    const showNs = !!s.bookingId && Date.now() >= s.startTime + 30 * 60000 && ledgerOk && (pc.cash + pc.online) <= 0
+                   && ((Number(s.advance) || 0) < totalPrice || isOwner());
+    if (nsBtn.hidden === showNs) nsBtn.hidden = !showNs;
+  }
+  if (paidEl && !ledgerTried) {
+    if (paidEl.dataset.k !== 'chk') { paidEl.dataset.k = 'chk'; paidEl.className = 'session-paid'; paidEl.innerHTML = '<span>Checking payments\u2026</span>'; }
+  } else if (paidEl) {
+    const paidNow = sessionPaidTotal(s), owedNow = Math.round(totalPrice - paidNow), key = paidNow + '|' + owedNow + '|' + ledgerOk;
     if (paidEl.dataset.k !== key) { paidEl.dataset.k = key;
       paidEl.className = 'session-paid ' + (owedNow > 0 ? 'owes' : 'ok');
       paidEl.innerHTML = owedNow > 0
-        ? `<span><b>${formatMoney(owedNow)}</b> still to collect</span><button class="btn btn-sm" data-action="collect">Collect now</button>`
+        ? `<span><b>${formatMoney(owedNow)}</b> still to collect${ledgerOk ? '' : ' <small>(offline \u2014 not checked)</small>'}</span><button class="btn btn-sm" data-action="collect">Collect now</button>`
         : `<span>\u2713 Paid ${formatMoney(Math.round(totalPrice))}</span>`; }
   }
   const priceTotalEl = card.querySelector('[data-r="price-total"]');

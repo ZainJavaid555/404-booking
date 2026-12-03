@@ -314,8 +314,8 @@ footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
     if (!open) el.className = 'status no';
   } catch (e) {}
 
-  /* Games strip. Replace this list with the real one. */
-  var games = ['GTA 6', 'FC 26', 'Tekken 8', 'Call of Duty', 'Mortal Kombat 1', 'Need for Speed', 'God of War', 'Red Dead Redemption 2'];
+  /* Games strip: the games on our PS5s. Update when a game is added or removed. */
+  var games = ['GTA 6', 'FC 26', 'Tekken 8', 'Mortal Kombat 1', 'Spider-Man 2', 'God of War 2', 'The Last of Us Part II', 'Black Myth: Wukong', 'Ghost of Tsushima', 'WWE 2K24', 'Roblox', "Astro's Playroom"];
   var row = games.map(function(g){ return '<b>' + g + '</b><i>✦</i>'; }).join('');
   document.getElementById('marq').innerHTML = row + row;
 

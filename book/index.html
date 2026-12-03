@@ -201,7 +201,7 @@ const whenText = (start, end) => { const p = pk(start); const late = p.getUTCHou
 
 const S = { view:'home', step:1, machines:[], info:{rate:400,extra:100,advance_pct:50}, taken:[], busy:false, err:'',
             sel:null, receipt:null, mine:[], find:{ no:'', phone:'', err:'' }, fromGrid:false, gfilter:null };
-const fresh = () => ({ m:null, game:null, day:0, start:null, hours:1, players:2, others:[{name:'',phone:''}], name:'', phone:'', sender:'', path:null, read:null, full:false, file:null, preview:null });
+const fresh = () => ({ m:null, game:null, day:0, start:null, hours:1, games:[], players:2, others:[{name:'',phone:''}], name:'', phone:'', sender:'', path:null, read:null, full:false, file:null, preview:null });
 S.sel = fresh();
 const price = () => S.sel.hours * (S.info.rate + Math.max(0, S.sel.players - 2) * S.info.extra);
 const due   = () => S.sel.full ? price() : Math.ceil(price() * S.info.advance_pct / 100);
@@ -321,13 +321,15 @@ function grid(){
    <button class="btn ghost" style="margin-top:16px" data-a="home">← Back</button></div>`;
 }
 const STEPS = ['Time','Game','Hours','Players','Pay'];
-const UR = ['Hara dabba khali hai. Us par tap karein.','Game chunein','Kitni dair khelna hai?','Kitne log khelenge?','Advance bhejein aur screenshot lagaein'];
+const UR = ['Hara dabba khali hai. Us par tap karein.','Jo jo games khelni hain, sab chunein','Kitni dair khelna hai?','Kitne log khelenge?','Advance bhejein aur screenshot lagaein'];
 function builder(){
   const s = S.sel, st = S.step; let body = '';
   if (st === 2) {
     const m = S.machines.find(x => x.id === s.m);
-    body = `<h2>Pick your game</h2><p class="sub">Games on ${esc(s.m)}</p><div class="opts">` + (m.games || []).map(g =>
-      `<button class="opt glass ${s.game === g ? 'sel' : ''}" style="min-height:64px" data-a="game" data-v="${esc(g)}"><div class="t">${esc(g)}</div></button>`).join('') + `</div>`;
+    const picked = s.games || [];
+    body = `<h2>Pick your games</h2><p class="sub">Games on ${esc(s.m)}. Tap every game you want to play, so we keep it and the controllers ready.</p><div class="opts">` + (m.games || []).map(g =>
+      `<button class="opt glass ${picked.includes(g) ? 'sel' : ''}" style="min-height:64px" data-a="game" data-v="${esc(g)}"><div class="t">${picked.includes(g) ? '\u2713 ' : ''}${esc(g)}</div></button>`).join('') + `</div>
+      <p class="tiny" style="margin-top:10px">${picked.length ? picked.length + ' game' + (picked.length > 1 ? 's' : '') + ' picked. You can pick more.' : 'Pick at least one game.'}</p>`;
   }
   if (st === 3) {
     /* How long? Starting from the hour they tapped, offer every length that is
@@ -573,15 +575,18 @@ document.addEventListener('click', async e => {
   else if (a === 'cell') { s.m = el.dataset.m; s.start = +v;
     /* Keep what was already chosen (game, hours) when it still fits this machine, so
        a customer sent back to the timetable does not have to start again. */
-    const mm = S.machines.find(x => x.id === s.m), keepGame = !S.gfilter && s.game && mm && (mm.games || []).includes(s.game);
-    s.game = S.gfilter || (keepGame ? s.game : null); s.fromFilter = !!S.gfilter; s.hours = s.hours || 1;
-    S.step = s.game ? 3 : 2; S.view = 'build'; }
+    const mm = S.machines.find(x => x.id === s.m), on = (mm && mm.games) || [];
+    const kept = (s.games || []).filter(g => on.includes(g));               /* games already chosen that this machine also has */
+    const hadGames = kept.length > 0;
+    if (S.gfilter && on.includes(S.gfilter) && !kept.includes(S.gfilter)) kept.unshift(S.gfilter);
+    s.games = kept; s.game = kept.join(', ') || null; s.fromFilter = false; s.hours = s.hours || 1;
+    S.step = hadGames ? 3 : 2; S.view = 'build'; }
   else if (a === 'back') {
     /* Came from the timetable: Back returns there, on the same day, not to "Pick your machine". */
-    if (S.step <= (s.fromFilter ? 3 : 2)) { s.m = null; s.game = null; s.start = null; s.fromFilter = false; S.view = 'grid'; render(); await loadTaken(); }
+    if (S.step <= 2) { s.m = null; s.start = null; s.fromFilter = false; S.view = 'grid'; render(); await loadTaken(); }
     else S.step--;
   }
-  else if (a === 'game') { s.game = v; S.step = 3; await loadTaken(); }
+  else if (a === 'game') { const list = s.games || (s.games = []), i = list.indexOf(v); if (i >= 0) list.splice(i, 1); else list.push(v); s.game = list.join(', ') || null; }
   else if (a === 'hrs2') { s.hours = +v; }
   else if (a === 'pl') { s.players = Math.max(1, Math.min(8, s.players + +v)); }
   else if (a === 'full') { s.full = v === '1'; }

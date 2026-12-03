@@ -48,7 +48,8 @@ Deno.serve(async (req) => {
     if (body && typeof body.read === "string") {
       const path: string = body.read;
       if (!/^\d{4}-\d{2}-\d{2}\/[A-Za-z0-9-]+\.(jpg|jpeg|png|webp)$/.test(path)) return json({ verdict: "reject", why: "other" }, 400);
-      const pub = (r: any) => ({ verdict: r.verdict, why: r.why || null, txn_id: r.txn_id || null, has_sender: !!(r.sender_name || r.sender_account) });
+      const pub = (r: any) => ({ verdict: r.verdict, why: r.why || null, txn_id: r.txn_id || null, has_sender: !!(r.sender_name || r.sender_account),
+        amount: r.amount || null, need: Number(body.amount) || null, receiver: r.verdict === "reject" && r.why === "receiver" ? (r.receiver_name || r.receiver_account || null) : null });
       const { data: had } = await db.from("gz_proof_reads").select("*").eq("path", path).maybeSingle();
       if (had) return json(pub(had));
 
@@ -97,7 +98,7 @@ Deno.serve(async (req) => {
             tool_choice: { type: "auto" },   // this model does not allow a forced tool, so the instruction below asks for it
             messages: [{ role: "user", content: [
               { type: "image", source: { type: "base64", media_type: media, data: btoa(bin) } },
-              { type: "text", text: "Check this payment picture. Call the record_payment tool exactly once with what it shows and whether it is a real capture. Do not reply with text." },
+              { type: "text", text: "Today's date in Pakistan is " + new Date(Date.now() + 5 * 3600000).toISOString().slice(0, 10) + ". A receipt dated today or in the last few days is normal and is not a reason for doubt. Check this payment picture. Call the record_payment tool exactly once with what it shows and whether it is a real capture. Do not reply with text." },
             ] }],
           }),
         });
@@ -129,14 +130,19 @@ Deno.serve(async (req) => {
         if (out.kind === "other") flags.push("picture type unclear, check it by eye");
         if (out.authenticity === "unsure") flags.push("may not be a real screenshot: " + (whyFake || "check it by eye"));
         const want = Number(body.amount) || 0, got = Number(out.amount) || 0;
-        if (want && got && Math.abs(want - got) > 1) flags.push("amount shows Rs " + got + ", expected Rs " + want);
+        // Paid to somebody else: not our money. Our account shows as "404 Gaming Zone" (QR / till) or "Arslan Saeed" (UBL account ending 4433).
+        const rx = ((rName || "") + " " + (rAcct || "")).toUpperCase(), rd = rx.replace(/\D/g, "");
+        const ours = rx.includes("404") || rx.includes("ARSLAN") || rd.includes("4084433") || rd.endsWith("4433") || rd.includes("770393851");
+        if ((rName || rAcct) && !ours) { verdict = "reject"; why = "receiver"; flags.push("paid to " + [rName, rAcct].filter(Boolean).join(" · ") + ", not to our account"); }
+        else if (!(rName || rAcct)) flags.push("receiver not visible, check it by eye");
+        // Less than what is needed for this booking.
+        if (want && got && want - got > 1) { if (verdict !== "reject") { verdict = "reject"; why = "amount"; } flags.push("amount shows Rs " + got + ", needed Rs " + want); }
+        else if (want && got && got - want > 1) flags.push("amount shows Rs " + got + ", more than the Rs " + want + " needed");
         if (!got) flags.push("no amount visible");
-        const rx = ((rName || "") + " " + (rAcct || "")).toUpperCase();
-        if ((rName || rAcct) && !(rx.includes("404") || rx.includes("ARSLAN") || rx.replace(/\D/g, "").endsWith("4433"))) flags.push("receiver does not look like our account");
         if (date) {
           const today = new Date(Date.now() + 5 * 3600000).toISOString().slice(0, 10);
           const ageDays = Math.round((Date.parse(today) - Date.parse(date)) / 86400000);
-          if (ageDays > 2 && !fakeLock) { verdict = "reject"; why = "old"; }
+          if (ageDays > 2 && !fakeLock && verdict !== "reject") { verdict = "reject"; why = "old"; }
           else if (ageDays < -1) flags.push("date is in the future");
         } else flags.push("no date visible");
         if (txn && verdict !== "reject") {

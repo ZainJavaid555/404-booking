@@ -358,9 +358,9 @@ revoke all on function gz_sweep_bookings() from public, anon, authenticated;
 select cron.schedule('gz-sweep', '*/10 * * * *', 'select public.gz_sweep_bookings()');
 
 -- An alert that reached no phone is tried again every 5 minutes, for up to 2 hours.
--- NOTE: this address is the TEST project. On live it must be the live project's address.
+-- NOTE: this address is the LIVE project.
 select cron.schedule('gz-alert-retry', '*/5 * * * *', $job$
-  select net.http_post(url := 'https://bxviqxrbyjtsrfwtmsbe.supabase.co/functions/v1/booking-alert',
+  select net.http_post(url := 'https://gniddhqxdnnsudeeldqx.supabase.co/functions/v1/booking-alert',
                        headers := '{"Content-Type":"application/json"}'::jsonb, body := '{}'::jsonb)
    where exists (select 1 from public.gz_bookings where state = 'pending' and alerted_at is null and created_at > now() - interval '2 hours')
 $job$);

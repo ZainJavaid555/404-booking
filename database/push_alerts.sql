@@ -74,7 +74,7 @@ returns trigger language plpgsql security definer set search_path = public, exte
 begin
   begin
     perform net.http_post(
-      url     := 'https://bxviqxrbyjtsrfwtmsbe.supabase.co/functions/v1/booking-alert',
+      url     := 'https://gniddhqxdnnsudeeldqx.supabase.co/functions/v1/booking-alert',
       headers := '{"Content-Type":"application/json"}'::jsonb,
       body    := '{}'::jsonb
     );

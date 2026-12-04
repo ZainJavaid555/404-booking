@@ -72,7 +72,7 @@ grant execute on function gz_set_payment_txn(text, text) to authenticated;
 -- !! AT LAUNCH: change the project address below to the live project.
 select cron.schedule('gz-proof-cleanup', '30 23 * * *', $job$
   select net.http_post(
-    url     := 'https://bxviqxrbyjtsrfwtmsbe.supabase.co/functions/v1/booking-alert',
+    url     := 'https://gniddhqxdnnsudeeldqx.supabase.co/functions/v1/booking-alert',
     headers := '{"Content-Type":"application/json"}'::jsonb,
     body    := '{"cleanup":true}'::jsonb);
 $job$);

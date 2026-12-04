@@ -83,3 +83,7 @@ begin
 end $$;
 
 select id, games::text from gz_machines where bookable is not false order by sort;
+
+-- M5 is away from the zone for now: hidden from the booking page, the staff
+-- calendar and the session machine picker. To bring it back, set active = true.
+update gz_machines set active = false where id = 'M5';

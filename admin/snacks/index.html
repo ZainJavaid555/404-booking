@@ -1,6 +1,9 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+<script>/* One-time clean start: this address was used for testing. Anything a phone saved during testing (unsent test sales, test sign-in, test bookings) is thrown away once, so it can never be sent to the real database. */
+(function(){try{var DB='gniddhqxdnnsudeeldqx';if(localStorage.getItem('gz_db')!==DB){['gz_outbox_v2','gz_pay_retry','gz_rang','g404_items','g404_sales','g404_queue','g404_cart','g404_profile','g404_draft','g404_draft_img','g404_bookings','g404_booking','gz_auth'].forEach(function(k){localStorage.removeItem(k)});localStorage.setItem('gz_db',DB)}}catch(e){}})();</script>
+
 <!-- Light and fast on every device: no blur, no moving background, no heavy shadows. -->
 <script>document.documentElement.classList.add('lite');try{if(window.top!==window)document.documentElement.classList.add('embedded')}catch(e){document.documentElement.classList.add('embedded')}</script>
 <style>
@@ -491,8 +494,8 @@ const CONFIG = {
   DAY_START_HOUR : 4,   // the shop trades 12pm-3am: a "day" runs 4am to 4am
   OWNER_PIN : "4040",   // kept for reference
   STAFF_PIN : "1111",
-  SUPABASE_URL : "https://bxviqxrbyjtsrfwtmsbe.supabase.co",
-  SUPABASE_KEY : "sb_publishable_tqCGSzSoWPU-coZr6SGzwQ_MPmv74b-",
+  SUPABASE_URL : "https://gniddhqxdnnsudeeldqx.supabase.co",
+  SUPABASE_KEY : "sb_publishable_a7g-RbhLeksUiPHrVTkMdQ_h5eND8yU",
   LOW_STOCK : 5,
   CURRENCY : "Rs."
 };

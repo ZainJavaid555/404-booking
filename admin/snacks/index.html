@@ -60,6 +60,8 @@ input,select,textarea{font-family:inherit;font-size:16px}
 
 /* ---------- LOGIN ---------- */
 #login{min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px}
+#login.wait>*{display:none!important}
+#login.wait::after{content:'Opening Snacks\2026';font-size:16px;opacity:.75}
 .logo{font-size:44px;font-weight:800;letter-spacing:5px;line-height:1}
 .logo span{background:linear-gradient(90deg,var(--acc),var(--acc2));-webkit-background-clip:text;background-clip:text;color:transparent}
 .sub{color:var(--dim);font-size:12px;letter-spacing:3.5px;margin-top:7px;margin-bottom:32px}
@@ -3217,7 +3219,15 @@ document.addEventListener("click", e=>{
 load();
 buildKeys();
 showLogin();
-restoreSession();
+/* Inside the staff site the person is already signed in, so the sign-in form is
+   not shown while Snacks picks that sign-in up. It only appears if that fails. */
+(function(){
+  const inside = document.documentElement.classList.contains('embedded'), lg = $("login");
+  if(inside && lg) lg.classList.add("wait");
+  const show = () => { if(lg) lg.classList.remove("wait"); };
+  const t = setTimeout(show, 15000);
+  restoreSession().then(ok => { clearTimeout(t); if(!ok) show(); }).catch(() => { clearTimeout(t); show(); });
+})();
 
 if(!checkStorage()){
   const note = document.createElement("div");

@@ -20,8 +20,7 @@
 /* 404 Gaming Zone — landing page.
    Dark, big type, brand cyan and violet. Kept fast on weak phones: no blur
    filters, no video, no image downloads; the only motion is transform/opacity.
-   PHOTOS: every .ph block is a placeholder. To use a real photo, put the file in
-   /photos/ and add  style="background-image:url(./photos/name.jpg)"  to that block. */
+   PHOTOS: the real photos are in /photos/ (a small .webp and a .jpg of each). */
 :root{
   --ink:#070d18; --ink-2:#0c1626; --ink-3:#111f33; --line:rgba(255,255,255,.10); --line-2:rgba(255,255,255,.18);
   --text:#eef4fb; --dim:#9fb0c6; --faint:#64768f;
@@ -99,6 +98,16 @@ section{padding:clamp(64px,10vw,120px) 0}
 .ph::before{content:"";position:absolute;inset:0;opacity:.35;background-image:linear-gradient(rgba(255,255,255,.07) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.07) 1px,transparent 1px);background-size:34px 34px}
 .ph .tagp{position:absolute;left:14px;bottom:14px;right:14px;display:flex;align-items:center;gap:8px;font-family:'JetBrains Mono',monospace;font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:rgba(255,255,255,.72)}
 .ph .tagp::before{content:"";flex:none;width:18px;height:14px;border:2px solid currentColor;border-radius:3px}
+.ph.has::before{display:none}
+.ph.has picture,.ph.has img{position:absolute;inset:0;width:100%;height:100%;display:block}
+.ph.has img{object-fit:cover}
+.ph.has::after{content:"";position:absolute;left:0;right:0;bottom:0;height:45%;background:linear-gradient(180deg,rgba(7,13,24,0),rgba(7,13,24,.82));pointer-events:none}
+.ph.has .tagp{z-index:1;color:#fff}.ph.has .tagp::before{display:none}
+.maplink{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:6px;padding:24px;color:var(--text);text-decoration:none}
+.maplink b{font-family:'Bricolage Grotesque',sans-serif;font-size:22px;position:relative}.maplink small{color:var(--dim);font-size:14px;position:relative}
+.maplink em{font-style:normal;color:var(--cyan);font-weight:700;font-size:14px;margin-top:8px;position:relative}
+.maplink .pin{position:relative;width:34px;height:34px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:var(--grad);margin-bottom:12px}
+.maplink .pin::after{content:"";position:absolute;inset:10px;border-radius:50%;background:var(--ink)}
 .hero-art{position:relative}
 .hero-art .ph{aspect-ratio:4/5}
 .hero-art .chip{position:absolute;background:var(--ink-2);border:1px solid var(--line-2);border-radius:16px;padding:12px 16px;font-weight:700;font-size:14px}
@@ -214,7 +223,7 @@ footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
     </div>
   </div>
   <div class="hero-art">
-    <div class="ph"><span class="tagp">Photo · main gaming floor</span></div>
+    <div class="ph has"><picture><source srcset="./photos/hero.webp" type="image/webp"><img src="./photos/hero.jpg" alt="Two friends playing on a big screen at 404 Gaming Zone" width="1400" height="1050" style="object-position:58% center" fetchpriority="high"></picture><span class="tagp">Inside 404 Gaming Zone</span></div>
     <div class="chip c1"><small>Every night</small>Open till 3 AM</div>
     <div class="chip c2"><small>Up to</small>8 players per station</div>
   </div>
@@ -226,12 +235,12 @@ footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
   <div class="sec-head rv"><div><span class="eyebrow">The zone</span><h2>Built for the<br>long session.</h2></div>
     <p class="lead">Comfortable seating, big screens and proper controllers. Come alone, bring a friend, or fill a station with eight.</p></div>
   <div class="bento rv">
-    <div class="ph"><span class="tagp">Photo · the full room</span></div>
-    <div class="ph"><span class="tagp">Photo · PS5 station</span></div>
-    <div class="ph"><span class="tagp">Photo · controllers</span></div>
-    <div class="ph"><span class="tagp">Photo · friends playing</span></div>
-    <div class="ph"><span class="tagp">Photo · snack counter</span></div>
-    <div class="ph"><span class="tagp">Photo · entrance</span></div>
+    <div class="ph has"><picture><source srcset="./photos/friends.webp" type="image/webp"><img src="./photos/friends.jpg" alt="Friends playing side by side on bean bags" width="1200" height="900" style="object-position:center" loading="lazy" decoding="async"></picture><span class="tagp">Bring a friend</span></div>
+    <div class="ph has"><picture><source srcset="./photos/station.webp" type="image/webp"><img src="./photos/station.jpg" alt="A PS5 station with a big screen" width="800" height="600" style="object-position:65% center" loading="lazy" decoding="async"></picture><span class="tagp">Big screens</span></div>
+    <div class="ph has"><picture><source srcset="./photos/drinks.webp" type="image/webp"><img src="./photos/drinks.jpg" alt="Cold drinks in the fridge" width="800" height="600" style="object-position:60% center" loading="lazy" decoding="async"></picture><span class="tagp">Cold drinks</span></div>
+    <div class="ph has"><picture><source srcset="./photos/controller.webp" type="image/webp"><img src="./photos/controller.jpg" alt="A player holding a PS5 controller in front of the screens" width="1200" height="702" style="object-position:center 70%" loading="lazy" decoding="async"></picture><span class="tagp">Proper controllers</span></div>
+    <div class="ph has"><picture><source srcset="./photos/snacks.webp" type="image/webp"><img src="./photos/snacks.jpg" alt="Snack rack with crisps and biscuits" width="800" height="1067" style="object-position:center 60%" loading="lazy" decoding="async"></picture><span class="tagp">Snacks at the counter</span></div>
+    <div class="ph has"><picture><source srcset="./photos/screen.webp" type="image/webp"><img src="./photos/screen.jpg" alt="Watching a match on the station screen" width="800" height="600" style="object-position:70% center" loading="lazy" decoding="async"></picture><span class="tagp">Late-night sessions</span></div>
   </div>
 </div></section>
 
@@ -283,7 +292,7 @@ footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
 <section id="find" style="padding-top:0"><div class="wrap">
   <div class="sec-head rv"><div><span class="eyebrow">Find us</span><h2>Taj Bagh,<br>Lahore.</h2></div></div>
   <div class="loc">
-    <div class="ph rv"><span class="tagp">Photo · shop front or map</span></div>
+    <a class="ph rv maplink" href="https://www.google.com/maps/search/?api=1&query=404+Gaming+Zone+Taj+Bagh+Lahore" target="_blank" rel="noopener" aria-label="Open 404 Gaming Zone in Google Maps"><span class="pin"></span><b>404 Gaming Zone</b><small>Sami Town, Azizpull, Taj Bagh Scheme</small><em>Tap to open in Google Maps →</em></a>
     <div class="card rv"><div class="info">
       <div><small>Address</small><b>Sami Town, Azizpull, Taj Bagh Scheme, Lahore</b></div>
       <div><small>Hours</small><b>Every day, 9 AM to 3 AM</b></div>

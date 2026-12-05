@@ -278,7 +278,17 @@ const app = document.getElementById('app');
 function render(){
   saveDraft();
   if (S.busy) { app.innerHTML = `<div class="wrap center"><div class="spin"></div><h2>${esc(S.busy)}</h2><p class="sub">This takes a few seconds.</p></div>`; return; }
+  /* The rows of day and game buttons scroll sideways. Redrawing the page used to
+     snap them back to the start after every tap; their position is now kept. */
+  const viewKey = S.view + ':' + S.step, sameView = app.dataset.view === viewKey;
+  const keepX = sameView ? [...app.querySelectorAll('.chips')].map(el => el.scrollLeft) : [];
   app.innerHTML = (S.view === 'home' ? home() : S.view === 'receipt' ? receipt() : S.view === 'grid' ? grid() : S.view === 'mine' ? mine() : builder()) + popup();
+  app.dataset.view = viewKey;
+  app.querySelectorAll('.chips').forEach((el, i) => {
+    if (keepX[i]) { el.scrollLeft = keepX[i]; return; }
+    const sel = el.querySelector('.sel');                    /* first time on this screen: make sure the chosen one is in view */
+    if (sel && sel.offsetLeft + sel.offsetWidth > el.clientWidth) el.scrollLeft = Math.max(0, sel.offsetLeft - 16);
+  });
 }
 function proofMsg(r){
   return r.verdict === 'duplicate' ? ['This receipt was already used for another booking.', 'Yeh receipt pehle use ho chuki hai. Nayi payment ka screenshot lagaein.']

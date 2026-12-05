@@ -5392,12 +5392,35 @@ function disconnectserver(){ cloud.connected = false; if (channel && sb) { try {
 
 let rerenderWaiting = false;
 function payBoxOpen(){ return !!document.querySelector('.paysheet-backdrop'); }
-setInterval(() => { if (rerenderWaiting && !payBoxOpen()) { rerenderWaiting = false; rerenderActiveView(); } }, 400);
+/* Someone is in the middle of something on a session card: typing a player's name,
+   choosing how much time to add, picking a player to remove, or taking a payment.
+   The cards must not be rebuilt under their fingers (that closed the keyboard and the menu). */
+function cardBusy(){
+  if (payBoxOpen()) return true;
+  try {
+    const g = (typeof sessionsGrid !== 'undefined') ? sessionsGrid : null; if (!g) return false;
+    const a = document.activeElement;
+    if (a && g.contains(a) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) return true;
+    return !!g.querySelector('.add-time-menu:not([hidden]), .add-player-form:not([hidden]), .remove-player-list:not([hidden])');
+  } catch (e) { return false; }
+}
+let rerenderSince = 0;
+setInterval(() => {
+  if (!rerenderWaiting) { rerenderSince = 0; return; }
+  if (!rerenderSince) rerenderSince = Date.now();
+  if (cardBusy()) {
+    // A menu or form left open and untouched for two minutes is closed, so the screen cannot stay out of date for ever.
+    const a = document.activeElement, typing = a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName);
+    if (Date.now() - rerenderSince < 120000 || payBoxOpen() || typing) return;
+    sessionsGrid.querySelectorAll('.add-time-menu, .add-player-form, .remove-player-list').forEach(x => { x.hidden = true; });
+  }
+  rerenderWaiting = false; rerenderSince = 0; rerenderActiveView();
+}, 400);
 /* The session as it is NOW. Card buttons keep an old copy; after any wait
    (a payment box) the list may have been replaced by a newer one. */
 function liveSession(id){ return state.sessions.find(x => x.id === id) || null; }
 function rerenderActiveView(){
-  if (payBoxOpen()) { rerenderWaiting = true; return; }     // never redraw under a payment box
+  if (cardBusy()) { rerenderWaiting = true; return; }       // never redraw under a payment box, an open menu or a name being typed
   if (typeof renderMachineChoice === 'function') renderMachineChoice();
   if (typeof sessionsGrid !== 'undefined' && sessionsGrid) { sessionsGrid.innerHTML = ''; renderSessions(); }
   if (typeof renderPlayersTable === 'function') renderPlayersTable();
@@ -5441,7 +5464,14 @@ async function refreshOnReturn(){
   try { rerenderActiveView(); }
   catch(e) { console.error('redraw failed after refresh', e); }
 }
-window.addEventListener('focus', refreshOnReturn);
+/* Inside the staff site, tapping into a text box or a menu gives this page "focus",
+   which used to trigger a full re-read and redraw a second later. Coming back to the
+   tab still refreshes; a tap inside the page no longer does. */
+let lastFocusRefresh = 0;
+window.addEventListener('focus', () => {
+  if (cardBusy() || Date.now() - lastFocusRefresh < 20000) return;
+  lastFocusRefresh = Date.now(); refreshOnReturn();
+});
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible') refreshOnReturn();
 });
@@ -6767,6 +6797,7 @@ function buildSessionCard(s) {
       return sum + rate * (Number(seg.hours) || 1); }, 0); };
   apForm.addEventListener('submit', async e => {
     e.preventDefault();
+    s = liveSession(s.id) || s;
     const name = apInput.value.trim();
     if (!name) { apInput.focus(); return; }
     if (!Array.isArray(s.players)) s.players = [];
@@ -6783,12 +6814,14 @@ function buildSessionCard(s) {
   // ---- Remove a player added by mistake ----
   // The first player is the one the session is under, so they cannot be removed.
   rpBtn.addEventListener('click', () => {
+    s = liveSession(s.id) || s;
     rpList.innerHTML = '<div class="remove-player-hint">Tap the player to remove</div>'
       + s.players.slice(1).map((p, i) => `<button class="btn btn-ghost" data-idx="${i + 1}">${escapeHtml(p.name)} \u2715</button>`).join('')
       + '<button class="btn btn-ghost" data-idx="-1">Cancel</button>';
     apBtns.hidden = true; apForm.hidden = true; rpList.hidden = false;
   });
   rpList.addEventListener('click', async e => {
+    s = liveSession(s.id) || s;
     const b = e.target.closest('[data-idx]'); if (!b) return;
     const idx = parseInt(b.dataset.idx, 10);
     if (idx < 1 || idx >= s.players.length) { closePlayerPanels(); return; }
@@ -6820,6 +6853,7 @@ function buildSessionCard(s) {
   addMenu.querySelectorAll('.add-time-item[data-add]').forEach(item => {
     item.addEventListener('click', async e => {
       e.stopPropagation();
+      s = liveSession(s.id) || s;
       const mins = parseInt(item.dataset.add) || 0;
       if (mins < 30) return;
       const ms = mins * 60 * 1000;
@@ -6876,6 +6910,7 @@ function buildSessionCard(s) {
   // with stay. Takes off the most recent piece: 30 minutes or one hour.
   addMenu.querySelector('[data-undo]').addEventListener('click', async e => {
     e.stopPropagation();
+    s = liveSession(s.id) || s;
     const segs = Array.isArray(s.priceSegments) ? s.priceSegments : [];
     const last = segs[segs.length - 1];
     addMenu.hidden = true; addWrap.classList.remove('open');

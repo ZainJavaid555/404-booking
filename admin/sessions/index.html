@@ -1506,6 +1506,13 @@ html.embedded .tabs .tab{flex:1 0 auto;white-space:nowrap;justify-content:center
   .session-paid.ok { background: #d1fae5; color: #065f46; }
   .session-paid.owes { background: #fee2e2; color: #991b1b; }
   .session-paid .btn { padding: 6px 12px; font-size: 12.5px; }
+  .session-paid { flex-wrap: wrap; }
+  .session-paid .pay-split { flex: 1 0 100%; display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 4px; }
+  .session-paid .pay-split div { background: rgba(255,255,255,.75); border-radius: 8px; padding: 6px 4px; text-align: center; min-width: 0; }
+  .session-paid .pay-split small { display: block; font-size: 10px; letter-spacing: .06em; text-transform: uppercase; font-weight: 700; color: #475569; }
+  .session-paid .pay-split b { display: block; font-size: 12.5px; color: #0f172a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .session-paid .pay-split .due { background: #fff; outline: 2px solid #dc2626; } .session-paid .pay-split .due b { color: #b91c1c; }
+  .session-paid .pay-note { flex: 1 0 100%; font-size: 11.5px; font-weight: 500; opacity: .85; }
   .session-advance { margin-top: 8px; font-size: 12.5px; color: var(--accent-strong); background: rgba(8,145,178,.08); border-radius: 10px; padding: 7px 10px; position: relative; z-index: 1; }
   /* The zone no longer has PCs. Old PC records still display. */
   #platformChoice .radio-option[data-value="pc"], .radio-option[data-value="pc"] { display: none; }
@@ -7048,12 +7055,19 @@ function refreshSessionCard(card, s) {
   if (paidEl && !ledgerTried) {
     if (paidEl.dataset.k !== 'chk') { paidEl.dataset.k = 'chk'; paidEl.className = 'session-paid'; paidEl.innerHTML = '<span>Checking payments\u2026</span>'; }
   } else if (paidEl) {
-    const paidNow = sessionPaidTotal(s), owedNow = Math.round(totalPrice - paidNow), key = paidNow + '|' + owedNow + '|' + ledgerOk;
+    const paidNow = sessionPaidTotal(s), owedNow = Math.round(totalPrice - paidNow);
+    /* How the money came in: cash at the counter, and online (counter transfers plus any advance paid when booking). */
+    const pc2 = paidAtCounter(s), advNow = Math.max(0, Math.round(Number(s.advance) || 0));
+    const cashNow = Math.round(pc2.cash), onlineNow = Math.round(pc2.online) + advNow;
+    const key = cashNow + '|' + onlineNow + '|' + advNow + '|' + Math.round(totalPrice) + '|' + owedNow + '|' + ledgerOk;
     if (paidEl.dataset.k !== key) { paidEl.dataset.k = key;
       paidEl.className = 'session-paid ' + (owedNow > 0 ? 'owes' : 'ok');
-      paidEl.innerHTML = owedNow > 0
+      paidEl.innerHTML = (owedNow > 0
         ? `<span><b>${formatMoney(owedNow)}</b> still to collect${ledgerOk ? '' : ' <small>(offline \u2014 not checked)</small>'}</span><button class="btn btn-sm" data-action="collect">Collect now</button>`
-        : `<span>\u2713 Paid ${formatMoney(Math.round(totalPrice))}</span>`; }
+        : `<span>\u2713 Paid ${formatMoney(Math.round(totalPrice))}</span>`)
+        + `<div class="pay-split"><div><small>Total</small><b>${formatMoney(Math.round(totalPrice))}</b></div><div><small>Cash</small><b>${formatMoney(cashNow)}</b></div><div><small>Online</small><b>${formatMoney(onlineNow)}</b></div><div class="${owedNow > 0 ? 'due' : ''}"><small>To collect</small><b>${formatMoney(Math.max(0, owedNow))}</b></div></div>`
+        + (advNow ? `<div class="pay-note">Online includes the ${formatMoney(advNow)} advance paid when booking</div>` : '')
+        + (owedNow < 0 ? `<div class="pay-note">${formatMoney(-owedNow)} more than the bill has been taken</div>` : ''); }
   }
   const priceTotalEl = card.querySelector('[data-r="price-total"]');
   const priceDetailEl = card.querySelector('[data-r="price-detail"]');

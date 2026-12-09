@@ -82,7 +82,17 @@ h3{font-size:15px;font-weight:700}
 .who{font-size:12px;color:var(--text-dim);white-space:nowrap}
 .link{font-size:13px;font-weight:600;padding:7px 12px;border-radius:99px;border:1px solid var(--border-strong);background:var(--surface-3);white-space:nowrap;text-decoration:none;color:var(--text)}
 .pane{display:none}.pane.on{display:block;flex:1 1 auto;min-height:0;overflow:hidden}
-#p-bookings.on{overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+#p-bookings.on,#p-traffic.on{overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+.trp{display:flex;gap:6px;flex-wrap:wrap}.trp button{border:1px solid var(--border-strong);background:#fff;border-radius:99px;padding:8px 14px;font-weight:600;font-size:13px;color:var(--text-dim)}
+.trp button.on{background:var(--text);color:#fff;border-color:var(--text)}
+.trc{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:14px}
+.trc div{background:#fff;border:1px solid var(--border);border-radius:14px;padding:12px 14px}.trc small{display:block;font-size:11px;letter-spacing:.06em;text-transform:uppercase;font-weight:700;color:var(--text-dim)}
+.trc b{display:block;font-size:24px;margin-top:2px}.trc span{font-size:12px;color:var(--text-dim)}
+.trbars{display:flex;align-items:flex-end;gap:3px;height:150px;padding-top:18px}.trbars div{flex:1 1 0;min-width:0;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%}
+.trbars i{display:block;width:100%;max-width:46px;background:#0891b2;border-radius:5px 5px 0 0;min-height:2px}.trbars b{font-size:11px;margin-bottom:3px}.trbars span{font-size:10px;color:var(--text-dim);margin-top:4px;white-space:nowrap}
+.trf{display:grid;gap:6px}.trf div{display:grid;grid-template-columns:170px 1fr 50px;gap:10px;align-items:center;font-size:13.5px}.trf i{display:block;height:16px;border-radius:5px;background:#0891b2;min-width:2px}.trf b{text-align:right}
+.trlink{display:grid;gap:8px}.trlink div{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:13px}.trlink code{flex:1 1 240px;min-width:0;overflow-wrap:anywhere;background:var(--surface-3);border-radius:8px;padding:7px 9px;font-family:'JetBrains Mono',monospace;font-size:12px}
+@media(max-width:700px){.wideonly{display:none!important}.trf div{grid-template-columns:120px 1fr 40px}}
 .top{flex:none}
 iframe{display:block;width:100%;height:100%;border:0;background:var(--bg)}
 .page{max-width:1180px;margin:0 auto;padding:20px 16px 60px}
@@ -234,19 +244,23 @@ function shell(){
     <button class="link" data-a="out">Sign out</button>
     <button class="link more" id="moreBtn" aria-label="Menu">\u22EE</button>
     <div class="menu" id="menu" hidden><div class="mwho">${esc(S.name)} · ${esc(S.role)}</div>
-      <a href="../book/" target="_blank" rel="noopener">Booking page ↗</a><button data-a="out">Sign out</button></div></div>
-   <div class="pane" id="p-sessions"></div><div class="pane" id="p-snacks"></div><div class="pane" id="p-bookings"><div class="page" id="bk"></div></div>
+      ${isOwner() ? '<button data-a="tab" data-v="traffic">Website traffic</button>' : ''}<a href="../book/" target="_blank" rel="noopener">Booking page ↗</a><button data-a="out">Sign out</button></div></div>
+   <div class="pane" id="p-sessions"></div><div class="pane" id="p-snacks"></div><div class="pane" id="p-bookings"><div class="page" id="bk"></div></div><div class="pane" id="p-traffic"><div class="page" id="tr"></div></div>
    <div id="modal"></div>`;
   show(S.tab);
 }
 function nav(){
   const pend = S.bookings.filter(b => b.state === 'pending').length;
-  document.getElementById('nav').innerHTML = [['sessions','Sessions'],['snacks','Snacks'],['bookings','Bookings']].map(([k, l]) =>
-    `<button class="${S.tab === k ? 'on' : ''}" data-a="tab" data-v="${k}">${l}${k === 'bookings' && pend ? `<span class="c">${pend}</span>` : ''}</button>`).join('');
+  /* Traffic is for owners. On a phone it sits in the menu, so the three main tabs keep their room. */
+  document.getElementById('nav').innerHTML = [['sessions','Sessions'],['snacks','Snacks'],['bookings','Bookings']].concat(isOwner() ? [['traffic','Traffic']] : []).map(([k, l]) =>
+    `<button class="${S.tab === k ? 'on' : ''}${k === 'traffic' ? ' wideonly' : ''}" data-a="tab" data-v="${k}">${l}${k === 'bookings' && pend ? `<span class="c">${pend}</span>` : ''}</button>`).join('');
 }
 function show(tab){
   S.tab = tab; nav();
-  ['sessions','snacks','bookings'].forEach(k => document.getElementById('p-' + k).classList.toggle('on', k === tab));
+  if (tab === 'traffic' && !isOwner()) tab = S.tab = 'sessions';
+  ['sessions','snacks','bookings','traffic'].forEach(k => document.getElementById('p-' + k).classList.toggle('on', k === tab));
+  const mn = document.getElementById('menu'); if (mn) mn.hidden = true;
+  if (tab === 'traffic') loadTraffic();
   /* The two existing apps load only when first opened, then stay loaded so timers keep running. */
   if (tab === 'sessions' && !S.loaded.sessions) { S.loaded.sessions = true; freshFrame('p-sessions', './sessions/', 'Sessions'); }
   if (tab === 'snacks'   && !S.loaded.snacks)   { S.loaded.snacks = true; freshFrame('p-snacks', './snacks/', 'Snacks'); }
@@ -263,6 +277,62 @@ async function freshFrame(pane, path, title){
     if (r && r.ok) v = (r.headers.get('etag') || r.headers.get('last-modified') || '').replace(/[^A-Za-z0-9]/g, '').slice(-16);
   } catch (e) {}
   document.getElementById(pane).innerHTML = '<iframe src="' + path + (v ? '?v=' + v : '') + '" title="' + title + '"></iframe>';
+}
+
+/* ------------------------------------------------------------ traffic */
+/* Owner-only. Counts come from gz_visits: one device = one visit per page per day. */
+const pkDay = off => new Date(Date.now() + PKT - off * 24 * H).toISOString().slice(0, 10);
+const TR = { range: '7', data: null, err: '', busy: false };
+async function loadTraffic(){
+  if (!isOwner()) return;
+  TR.busy = true; TR.err = ''; renderTraffic();
+  const days = TR.range === 'today' ? 0 : (+TR.range - 1);
+  const r = await sb.rpc('gz_traffic', { p_from: pkDay(days), p_to: pkDay(0) });
+  TR.busy = false;
+  if (r.error) { TR.err = r.error.message; TR.data = null; } else TR.data = r.data;
+  renderTraffic();
+}
+function trLink(src, camp, page){ return 'https://404gamingzone.com/' + (page || '') + '?utm_source=' + encodeURIComponent(src) + (camp ? '&utm_campaign=' + encodeURIComponent(camp) : ''); }
+function renderTraffic(){
+  const el = document.getElementById('tr'); if (!el) return;
+  const pills = `<div class="trp">${[['today','Today'],['7','Last 7 days'],['30','Last 30 days'],['90','Last 90 days']].map(([k, l]) => `<button class="${TR.range === k ? 'on' : ''}" data-a="trrange" data-v="${k}">${l}</button>`).join('')}<button data-a="trrange" data-v="${TR.range}">↻ Refresh</button></div>`;
+  const headHtml = `<div class="sec" style="margin-top:6px"><h2>Website traffic</h2><span class="tag">owners only</span></div>${pills}`;
+  if (TR.busy && !TR.data) { el.innerHTML = headHtml + '<p class="meta" style="margin-top:20px">Loading…</p>'; return; }
+  if (TR.err) { el.innerHTML = headHtml + `<div class="err" style="margin-top:16px">Could not load the traffic numbers (${esc(TR.err)}).</div>`; return; }
+  const d = TR.data || {}, t = d.totals || {}, n = v => Number(v) || 0, pct = (a, b) => n(b) ? Math.round(n(a) / n(b) * 100) + '%' : '—';
+  const days = d.days || [], dmax = Math.max(1, ...days.map(x => n(x.people)));
+  const lab = iso => { const p = new Date(iso + 'T00:00:00Z'); return p.getUTCDate() + ' ' + MO[p.getUTCMonth()]; };
+  const cards = `<div class="trc">
+    <div><small>Visitors</small><b>${n(t.people)}</b><span>different people (devices)</span></div>
+    <div><small>Landing page</small><b>${n(t.home)}</b><span>opened the main site</span></div>
+    <div><small>Booking page</small><b>${n(t.book)}</b><span>opened the booking page</span></div>
+    <div><small>Started booking</small><b>${n(t.started)}</b><span>picked a time (${pct(t.started, t.book)} of booking visitors)</span></div>
+    <div><small>Reached payment</small><b>${n(t.pay)}</b><span>got to the pay step</span></div>
+    <div><small>Finished booking</small><b>${n(t.booked)}</b><span>${n(d.bookings_made)} booking${n(d.bookings_made) === 1 ? '' : 's'} made in total</span></div></div>`;
+  const chart = !days.length ? '<p class="meta">No visits counted in this period yet.</p>' :
+    `<div class="trbars">${days.slice(-45).map(x => `<div title="${esc(x.day)}: ${n(x.people)} visitors"><b>${days.length <= 31 ? n(x.people) : ''}</b><i style="height:${Math.max(2, Math.round(n(x.people) / dmax * 100))}%"></i><span>${days.length <= 14 ? lab(x.day) : (new Date(x.day + 'T00:00:00Z').getUTCDate())}</span></div>`).join('')}</div>`;
+  const srcs = d.sources || [];
+  const srcTable = !srcs.length ? '<p class="meta">Nothing yet.</p>' : `<div class="glass" style="overflow-x:auto"><table>
+     <tr><th>Where from</th><th>Visitors</th><th>Opened booking</th><th>Started</th><th>Reached payment</th><th>Booked</th></tr>
+     ${srcs.map(x => `<tr><td><b>${esc(x.source)}</b></td><td>${n(x.people)}</td><td>${n(x.book)}</td><td>${n(x.started)}</td><td>${n(x.pay)}</td><td><b>${n(x.booked)}</b></td></tr>`).join('')}</table></div>`;
+  const st = d.steps || {}, smax = Math.max(1, n(st.s0));
+  const funnel = `<div class="glass card"><div class="trf">${[['Opened the booking page', st.s0], ['1 · Looked at the timetable', st.s1], ['2 · Chose games', st.s2], ['3 · Chose hours', st.s3], ['4 · Added players', st.s4], ['5 · Reached payment', st.s5], ['Finished the booking', st.done]]
+      .map(([l, v]) => `<div><span>${l}</span><i style="width:${Math.round(n(v) / smax * 100)}%"></i><b>${n(v)}</b></div>`).join('')}</div>
+      <p class="meta" style="margin-top:10px">The biggest drop between two lines shows where people give up.</p></div>`;
+  const camps = d.campaigns || [];
+  const campTable = !camps.length ? '<p class="meta">No tagged links have been used in this period. Use the links below in your ads and bios to see each one here.</p>' : `<div class="glass" style="overflow-x:auto"><table>
+     <tr><th>Ad or link</th><th>Where from</th><th>Visitors</th><th>Opened booking</th><th>Booked</th></tr>
+     ${camps.map(x => `<tr><td><b>${esc(x.campaign)}</b></td><td>${esc(x.source)}</td><td>${n(x.people)}</td><td>${n(x.book)}</td><td><b>${n(x.booked)}</b></td></tr>`).join('')}</table></div>`;
+  const links = [['Instagram bio', trLink('instagram', 'bio', 'book/')], ['Instagram ad or boost', trLink('instagram', 'ad', 'book/')], ['Facebook page', trLink('facebook', 'page')],
+                 ['Google Business Profile', trLink('google profile', 'listing')], ['WhatsApp status or message', trLink('whatsapp', 'status', 'book/')], ['TikTok bio', trLink('tiktok', 'bio')]];
+  el.innerHTML = headHtml + cards
+    + `<div class="sec"><h2>Visitors per day</h2><span class="tag">${days.length} day${days.length === 1 ? '' : 's'} with visits</span></div><div class="glass card">${chart}</div>`
+    + `<div class="sec"><h2>Where visitors come from</h2></div>${srcTable}`
+    + `<div class="sec"><h2>How far people get when booking</h2></div>${funnel}`
+    + `<div class="sec"><h2>Ads and tagged links</h2></div>${campTable}`
+    + `<div class="sec"><h2>Links to use</h2></div><div class="glass card"><p class="meta" style="margin-bottom:10px">Paste these in place of the plain address. Each one then shows up by name above. For a new ad, change the last word (for example <b>ad</b> to <b>gta-poster</b>).</p>
+       <div class="trlink">${links.map(([l, u]) => `<div><b style="flex:0 0 190px">${l}</b><code>${esc(u)}</code><button class="btn ghost" style="min-height:34px;padding:6px 12px" data-a="trcopy" data-v="${esc(u)}">Copy</button></div>`).join('')}</div></div>`
+    + `<p class="meta" style="margin-top:18px">How this is counted: one device is one visitor per page per day, so refreshing or coming back the same day is not counted again. Phones signed in to this staff site are not counted. No names, phone numbers or locations are collected. "direct" means the person typed the address, used a bookmark, or came from an app that hides where they came from.</p>`;
 }
 /* ----------------------------------------------------------- bookings */
 async function loadBookings(){
@@ -520,6 +590,8 @@ document.addEventListener('click', async e => {
   const a = el.dataset.a, v = el.dataset.v;
   if (a === 'close' && e.target.closest('[data-stop]') && !e.target.closest('button')) return;
   if (a === 'tab') show(v);
+  else if (a === 'trrange') { TR.range = v; loadTraffic(); return; }
+  else if (a === 'trcopy') { try { await navigator.clipboard.writeText(v); el.textContent = 'Copied'; setTimeout(() => { el.textContent = 'Copy'; }, 1500); } catch (e) {} return; }
   else if (a === 'out') { await sb.auth.signOut(); location.reload(); }
   else if (a === 'day') { S.day = +v; renderBookings(); }
   else if (a === 'decl') { S.decl = v || null; S.appr = null; renderBookings(); }

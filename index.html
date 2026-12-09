@@ -355,5 +355,48 @@ footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
   els.forEach(function(el){ io.observe(el); });
 })();
 </script>
+<script>
+/* Visitor counting for the owner's Traffic tab. One device = one visit per page per day:
+   a random id is kept on the device, so refreshing never counts twice. No name, phone or
+   location is collected. Staff and owners signed in on this browser are not counted. */
+(function(){
+  try {
+    var API = 'https://gniddhqxdnnsudeeldqx.supabase.co/rest/v1/rpc/gz_track', KEY = 'sb_publishable_a7g-RbhLeksUiPHrVTkMdQ_h5eND8yU';
+    if (localStorage.getItem('gz_auth')) return;
+    if (navigator.webdriver || /bot|crawl|spider|preview|lighthouse|headless|facebookexternalhit|whatsapp\//i.test(navigator.userAgent)) return;
+    var vid = localStorage.getItem('g404_vid');
+    if (!vid || !/^[a-z0-9]{10,40}$/.test(vid)) { vid = ''; while (vid.length < 20) vid += Math.random().toString(36).slice(2); vid = vid.replace(/[^a-z0-9]/g, '').slice(0, 20); localStorage.setItem('g404_vid', vid); }
+    var q = new URLSearchParams(location.search), host = '', ua = navigator.userAgent;
+    try { host = new URL(document.referrer).hostname; } catch (e) {}
+    var src = (q.get('utm_source') || '').toLowerCase();
+    if (!src && q.get('gclid')) src = 'google ads';
+    if (!src && /Instagram/i.test(ua)) src = 'instagram';
+    if (!src && /FBAN|FBAV|FB_IAB/i.test(ua)) src = 'facebook';
+    if (!src && /TikTok|musical_ly|Bytedance/i.test(ua)) src = 'tiktok';
+    if (!src && host && host.indexOf('404gamingzone.com') < 0)
+      src = /instagram/.test(host) ? 'instagram' : /facebook|fb\.|messenger/.test(host) ? 'facebook' : /google\./.test(host) ? 'google'
+          : /tiktok/.test(host) ? 'tiktok' : /whatsapp|wa\.me/.test(host) ? 'whatsapp' : /youtube|youtu\.be/.test(host) ? 'youtube'
+          : /bing|yahoo|duckduckgo/.test(host) ? 'other search' : host.replace(/^www\./, '');
+    if (!src && q.get('fbclid')) src = 'facebook or instagram';
+    var day = new Date(Date.now() + 5 * 3600000).toISOString().slice(0, 10), first = null;
+    try { first = JSON.parse(localStorage.getItem('g404_src') || 'null'); } catch (e) {}
+    if (src && (!first || first.day !== day)) { first = { day: day, src: src, camp: q.get('utm_campaign') || '' }; localStorage.setItem('g404_src', JSON.stringify(first)); }
+    if (first && first.day === day) src = first.src;                 /* the first way in today is the one that counts */
+    var camp = (first && first.day === day && first.camp) || '';
+    window.g404track = function(page, step, booked){
+      try {
+        step = step || 0; booked = !!booked;
+        var k = 'g404_seen_' + page, last = null;
+        try { last = JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) {}
+        if (last && last.day === day && last.step >= step && (last.booked || !booked)) return;      /* nothing new to say */
+        localStorage.setItem(k, JSON.stringify({ day: day, step: Math.max(step, last && last.day === day ? last.step : 0), booked: booked || !!(last && last.day === day && last.booked) }));
+        fetch(API, { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json', apikey: KEY, Authorization: 'Bearer ' + KEY },
+          body: JSON.stringify({ p_vid: vid, p_page: page, p_source: src || 'direct', p_campaign: camp || null, p_step: step, p_booked: booked }) }).catch(function(){});
+      } catch (e) {}
+    };
+  } catch (e) {}
+})();
+</script>
+<script>if (window.g404track) g404track('home', 0, false);</script>
 </body>
 </html>

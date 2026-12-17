@@ -7461,6 +7461,7 @@ document.getElementById('plPageBtns').addEventListener('click', e => {
 
 // ============ Revenue ============
 const expandedRevenueDays = new Set();
+let revOpenTodayByDefault = true;      // today starts open; after that it only changes when someone taps it
 
 // A trading day runs 4am to 4am, so a 1am session belongs to the night before.
 function revenueDayKey(ts) { return dayKeyOf(ts); }
@@ -7660,8 +7661,10 @@ function populateRevFilterOptions() {
 function revFilterRange(filter) {
   // Returns [startMs, endMs] or null for "all".
   // Every boundary is a 4am business-day edge, not calendar midnight.
-  const now = Date.now();
   const today = bizDayStart();                       // 4am that began the current trading day
+  // Periods that include today run to the END of today's trading day, not to this minute.
+  // An entry whose time was set a little ahead of the clock must still show under Today.
+  const now = today + 86400000 - 1;
   if (filter === 'all') return null;
   if (filter === 'today') return [today, now];
   if (filter === 'yesterday') return [today - 86400000, today - 1];
@@ -7813,6 +7816,7 @@ function renderRevenue() {
   // window anchored to "now", so picking a past month showed Rs 0.
   const now = Date.now();
   const todayKey = revenueDayKey(now);       // still used by the day list below
+  if (revOpenTodayByDefault) { expandedRevenueDays.add(todayKey); revOpenTodayByDefault = false; }
   const paid = list => list.filter(s => !s.voided);
   const inRange = (list, r) => r ? paid(list).filter(s => s.startTime >= r[0] && s.startTime <= r[1]) : paid(list);
   const money = list => list.reduce((a, s) => a + s.revenue + (s.snacks || 0), 0);
@@ -7956,7 +7960,7 @@ function renderRevenue() {
     const counter = cRange.filter(r => revenueDayKey(new Date(r.created_at).getTime()) === key);
     const counterTotal = counter.reduce((a, r) => a + (Number(r.total) || 0), 0);
     const dayTotal = list.filter(s => !s.voided).reduce((a, s) => a + s.revenue + (s.snacks || 0), 0) + counterTotal;
-    const open = expandedRevenueDays.has(key) || (key === todayKey && !expandedRevenueDays.size);
+    const open = expandedRevenueDays.has(key);
 
     const rows = list.map(s => {
       const pHours = s.paidHours;
@@ -8171,7 +8175,7 @@ function renderRevenue() {
       const ws = document.getElementById('revWeekSelect');
       if (ms) { ms.value = ''; ms.classList.remove('has-value'); }
       if (ws) { ws.value = ''; ws.classList.remove('has-value'); }
-      expandedRevenueDays.clear();
+      expandedRevenueDays.clear(); revOpenTodayByDefault = true;
       renderRevenue();
     });
   });
@@ -8185,7 +8189,7 @@ function renderRevenue() {
       monthSel.classList.add('has-value');
       const ws = document.getElementById('revWeekSelect');
       if (ws) { ws.value = ''; ws.classList.remove('has-value'); }
-      expandedRevenueDays.clear();
+      expandedRevenueDays.clear(); revOpenTodayByDefault = true;
       renderRevenue();
     });
   }
@@ -8199,7 +8203,7 @@ function renderRevenue() {
       weekSel.classList.add('has-value');
       const ms = document.getElementById('revMonthSelect');
       if (ms) { ms.value = ''; ms.classList.remove('has-value'); }
-      expandedRevenueDays.clear();
+      expandedRevenueDays.clear(); revOpenTodayByDefault = true;
       renderRevenue();
     });
   }
@@ -9166,6 +9170,14 @@ updateTimerHint();
     let endTs   = makeTs(f.end);
     if (endTs <= startTs) endTs += 86400000;
 
+    // An entry can be timed anywhere in today's trading day (even a little ahead of
+    // the clock), but never tomorrow or later: a slip of the date picker used to send
+    // an entry into the future, where nobody could find it.
+    if (startTs >= bizDayStart() + 86400000) {
+      alert('That date and time is after today. An entry can be set to any time today or earlier, but not to a future day. Check the date.');
+      return;
+    }
+
     const durMin = Math.round((endTs - startTs) / 60000);
 
     // Paid hours are what was SOLD, and that is not the same as how long the
@@ -9268,7 +9280,7 @@ updateTimerHint();
         mirror.history.set(updated.id, JSON.stringify(historyToRow(updated)));
         delete outbox.history[updated.id]; saveOutbox();
         modal.classList.remove('open');
-        expandedRevenueDays.clear();
+        expandedRevenueDays.clear(); revOpenTodayByDefault = true;
         recomputeGames();
         loadSnackTabs().then(() => renderRevenue()).catch(() => renderRevenue());
         renderRevenue();

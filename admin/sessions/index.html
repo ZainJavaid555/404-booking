@@ -4532,14 +4532,19 @@ function rateFor(platform, playerCount = 1, atTime = new Date()) {
    Charging the whole thing at the starting rate under-bills every session that
    runs past a boundary — which at this shop is most of the busy ones. */
 function segmentsFor(platform, playerCount, startTs, hours){
-  const n = Math.max(1, Math.round(hours) || 1);
-  const segs = [];
-  for (let i = 0; i < n; i++) {
-    const t = startTs + i * 3600000;
-    segs.push({ startTime: t, rate: rateFor(platform, playerCount, new Date(t)), hours: 1 });
+  // Pieces of at most one hour; a half hour is charged at half the hourly rate.
+  // The shortest session is 30 minutes.
+  let left = Math.round((Number(hours) || 1) * 2) / 2; if (!(left >= 0.5)) left = 1;
+  const segs = []; let t = startTs;
+  while (left > 0) {
+    const h = Math.min(1, left);
+    segs.push({ startTime: t, rate: rateFor(platform, playerCount, new Date(t)), hours: h });
+    t += h * 3600000; left -= h;
   }
   return segs;
 }
+/* "30 minutes", "1 hour", "1.5 hours" */
+function hoursLabel(h){ h = Number(h) || 1; return h === 0.5 ? '30 minutes' : h + ' hour' + (h === 1 ? '' : 's'); }
 const segmentsTotal = segs => segs.reduce((a, x) => a + (Number(x.rate)||0) * (Number(x.hours)||1), 0);
 
 /* "1 hr x Rs. 300 + 2 hr x Rs. 450" — so the operator can see WHY it costs
@@ -4596,21 +4601,21 @@ const num = v => Number(v) || 0;
 function sessionToRow(x){
   return { id:x.id, platform:x.platform||'ps5', game:x.game||'', players:x.players||[],
            start_time:num(x.startTime), end_time:num(x.endTime), total_ms:num(x.totalMs),
-           paid_hours:Math.max(1,num(x.paidHours)||1), hourly_rate:num(x.hourlyRate),
+           paid_hours:Math.max(0.5,num(x.paidHours)||1), hourly_rate:num(x.hourlyRate),
            price_segments:x.priceSegments||[], started_by:x.startedBy||currentUserLabel(),
            machine_id:x.machineId||null, booking_id:x.bookingId||null, advance_paid:num(x.advance) };
 }
 function rowToSession(r){
   return { id:r.id, platform:r.platform, game:r.game||'', players:r.players||[],
            startTime:num(r.start_time), endTime:num(r.end_time), totalMs:num(r.total_ms),
-           paidHours:Math.max(1,num(r.paid_hours)||1), hourlyRate:num(r.hourly_rate),
+           paidHours:Math.max(0.5,num(r.paid_hours)||1), hourlyRate:num(r.hourly_rate),
            priceSegments:r.price_segments||[], startedBy:r.started_by, type:'solo',
            machineId:r.machine_id||null, bookingId:r.booking_id||null, advance:num(r.advance_paid) };
 }
 function rowToHistory(r){
   return { id:r.id, platform:r.platform, game:r.game||'', playerCount:num(r.player_count),
            playerNames:r.player_names||[], startTime:num(r.start_time), endTime:num(r.end_time),
-           paidHours:Math.max(1,num(r.paid_hours)||1), hourlyRate:num(r.hourly_rate),
+           paidHours:Math.max(0.5,num(r.paid_hours)||1), hourlyRate:num(r.hourly_rate),
            priceSegments:r.price_segments||[], revenue:num(r.revenue), endedBy:r.ended_by,
            payMethod:r.pay_method||null,
            cashAmount:r.cash_amount==null?null:num(r.cash_amount),
@@ -4621,7 +4626,7 @@ function historyToRow(h){
   return { id:h.id, platform:h.platform||'ps5', game:h.game||'',
            player_count:num(h.playerCount), player_names:h.playerNames||[],
            start_time:num(h.startTime), end_time:num(h.endTime),
-           paid_hours:Math.max(1,num(h.paidHours)||1), hourly_rate:num(h.hourlyRate),
+           paid_hours:Math.max(0.5,num(h.paidHours)||1), hourly_rate:num(h.hourlyRate),
            price_segments:h.priceSegments||[], revenue:num(h.revenue),
            ended_by:h.endedBy||currentUserLabel(), pay_method:h.payMethod||null,
            cash_amount:h.cashAmount==null?null:num(h.cashAmount),
@@ -5760,6 +5765,7 @@ function computeEntryDuration() {
 
 function defaultPaidHoursFor(durationMin) {
   // Match the live charging rule: 1 hour per fully-used hour, minimum 1
+  if (durationMin <= 35) return 0.5;            // a 30-minute session
   return Math.max(1, Math.floor(durationMin / 60));
 }
 
@@ -5776,7 +5782,7 @@ function updateLivePriceCard() {
   const bd = pricingBreakdown(sessionPlatform, count, start);
   const hrsNow = (typeof sessionHours === 'number' && sessionHours > 0) ? sessionHours : 1;
   totalEl.textContent = formatMoney(segmentsTotal(segmentsFor(sessionPlatform, count, start.getTime(), hrsNow)));
-  metaEl.textContent = `${PLATFORM_LABEL[sessionPlatform] || sessionPlatform.toUpperCase()} · ${bd.label} · ${count} player${count===1?'':'s'} · ${formatMoney(bd.rate)}/hr` + (hrsNow > 1 ? ` × ${hrsNow} hr` : '');
+  metaEl.textContent = `${PLATFORM_LABEL[sessionPlatform] || sessionPlatform.toUpperCase()} · ${bd.label} · ${count} player${count===1?'':'s'} · ${formatMoney(bd.rate)}/hr` + (hrsNow > 1 ? ` × ${hrsNow} hr` : hrsNow === 0.5 ? ' × 30 min' : '');
   if (typeof renderHoursChoice === 'function') renderHoursChoice();
 }
 
@@ -6139,13 +6145,10 @@ function escapeHtml(s) {
 // hour gets the new slot's price instead of reusing the first hour's price.
 function sessionPriceSegments(s) {
   if (Array.isArray(s.priceSegments) && s.priceSegments.length) return s.priceSegments;
-  const hours = Math.max(1, Number(s.paidHours) || 1);
   const rate = Number(s.hourlyRate) || rateFor(s.platform, s.players?.length || 1, new Date(s.startTime));
-  return Array.from({length: hours}, (_, i) => ({
-    startTime: Number(s.startTime) + i * 60 * 60 * 1000,
-    rate,
-    hours: 1
-  }));
+  let left = Math.max(0.5, Math.round((Number(s.paidHours) || 1) * 2) / 2), t = Number(s.startTime); const out = [];
+  while (left > 0) { const h = Math.min(1, left); out.push({ startTime: t, rate, hours: h }); t += h * 60 * 60 * 1000; left -= h; }
+  return out;
 }
 function sessionRevenue(s) {
   return sessionPriceSegments(s).reduce((sum, seg) => sum + (Number(seg.rate) || 0) * (Number(seg.hours) || 1), 0);
@@ -6198,7 +6201,7 @@ async function startSession() {
     if (inUse) { alert(sessionMachine + ' is already in use by ' + (inUse.players[0]?.name || 'another session') + '. End that session first.'); renderMachineChoice(); return; }
     const nb = machineNextBooking(sessionMachine);
     if (nb && nb.start_time < plannedStart() + sessionLenMs()) {
-      alert(sessionMachine + ' is booked at ' + fmtClock(nb.start_time) + ' by ' + nb.customer_name + '. There is not enough time for ' + sessionHours + ' hour' + (sessionHours === 1 ? '' : 's') + ' before that. Pick fewer hours or another machine.');
+      alert(sessionMachine + ' is booked at ' + fmtClock(nb.start_time) + ' by ' + nb.customer_name + '. There is not enough time for ' + hoursLabel(sessionHours) + ' before that. Pick a shorter time or another machine.');
       renderMachineChoice(); return;
     }
   }
@@ -6229,7 +6232,7 @@ async function startSession() {
   startingNow = true;
   try {
     if (!(await collectFirst(newSessionId, startPrice - alreadyIn, 'start', 'New session \u2014 ' + (collected[0]?.name || ''),
-        sessionHours + ' hour' + (sessionHours === 1 ? '' : 's') + ' \u00b7 ' + collected.length + ' player' + (collected.length === 1 ? '' : 's')
+        hoursLabel(sessionHours) + ' \u00b7 ' + collected.length + ' player' + (collected.length === 1 ? '' : 's')
         + (alreadyIn ? ' \u00b7 ' + formatMoney(alreadyIn) + ' already taken' : ' \u00b7 take the money before the session starts')))) return;
   } finally { startingNow = false; }
   if (startPrice > 0) prepaidStart = { id: newSessionId, amount: Math.max(alreadyIn, startPrice) };
@@ -6324,11 +6327,11 @@ function sessionLenMs(){ return (sessionHours || 1) * (state.settings.totalMin |
 function renderHoursChoice(){
   const grid = document.getElementById('hoursChoice'); if (!grid) return;
   const count = Math.max(1, document.getElementById('playersList')?.children?.length || 1);
-  grid.innerHTML = [1,2,3,4,5,6].map(h => `<button type="button" class="machine-btn ${sessionHours === h ? 'selected' : ''}" data-hours="${h}"><b>${h} hr</b><small>${formatMoney(segmentsTotal(segmentsFor(sessionPlatform, count, plannedStart(), h)))}</small></button>`).join('');
+  grid.innerHTML = [0.5,1,2,3,4,5,6].map(h => `<button type="button" class="machine-btn ${sessionHours === h ? 'selected' : ''}" data-hours="${h}"><b>${h === 0.5 ? '30 min' : h + ' hr'}</b><small>${formatMoney(segmentsTotal(segmentsFor(sessionPlatform, count, plannedStart(), h)))}</small></button>`).join('');
 }
 document.addEventListener('click', e => {
   const b = e.target.closest('#hoursChoice .machine-btn'); if (!b) return;
-  sessionHours = parseInt(b.dataset.hours) || 1;
+  sessionHours = parseFloat(b.dataset.hours) || 1;
   renderHoursChoice(); renderMachineChoice(); updateLivePriceCard(); if (customStartToggle.checked) updateCustomTimeHint();
 });
 /* When the new session will start: the backdated time if one is set, else now. */
@@ -8000,7 +8003,7 @@ function renderRevenue() {
           ${imgHtml}
           <div>
             <div class="rev-amount">${formatMoney(s.revenue + (s.snacks || 0))}</div>
-            <div class="rev-hours">${pHours} hr × ${formatMoney(s.hourlyRate)}${s.snacks ? ` + \u{1F36B} ${formatMoney(s.snacks)}` : ''}</div>
+            <div class="rev-hours">${pHours === 0.5 ? '30 min \u00b7 half of ' + formatMoney(s.hourlyRate) + '/hr' : pHours + ' hr × ' + formatMoney(s.hourlyRate)}${s.snacks ? ` + \u{1F36B} ${formatMoney(s.snacks)}` : ''}</div>
             ${s.snacks && snackItemsText(s.id, 3) ? `<div class="rev-snackitems">${escapeHtml(snackItemsText(s.id, 3))}</div>` : ''}
           </div>
           <div style="display:flex;gap:4px;align-items:center;">
@@ -9020,6 +9023,16 @@ updateTimerHint();
   /* The whole bill this session's payment has to add up to: the gaming time as
      the form currently describes it, plus anything on the customer's tab. The
      tab is not editable here, so it is taken from the record. */
+  /* Hours an edited entry is charged for. Kept as recorded unless the times
+     were changed; a 30-minute entry stays 30 minutes while it is under an hour. */
+  function editHoursFor(f, durMin){
+    const h = state.history.find(x => x.id === document.getElementById('editEntryId').value);
+    const rec = Number(h && h.paidHours) > 0 ? Number(h.paidHours) : 1;
+    const timesEdited = (f.date !== editOriginal.date) || (f.start !== editOriginal.start) || (f.end !== editOriginal.end);
+    if (!timesEdited) return rec;
+    if (rec < 1 && durMin < 60) return rec;
+    return Math.max(1, Math.floor(durMin / 60));
+  }
   function editBillTotal(){
     const h = state.history.find(x => x.id === document.getElementById('editEntryId').value);
     const snacks = h ? (Number(h.snacks) || 0) : 0;
@@ -9029,7 +9042,7 @@ updateTimerHint();
     const mk = t => { const [hh, mi] = t.split(':').map(Number); return new Date(y, m-1, d, hh, mi, 0, 0).getTime(); };
     let a = mk(f.start), b = mk(f.end);
     if (b <= a) b += 86400000;
-    const hours = Math.max(1, Math.floor((b - a) / 60000 / 60));
+    const hours = editHoursFor(f, Math.round((b - a) / 60000));
     return segmentsTotal(segmentsFor(f.platform, f.players, a, hours)) + snacks;
   }
 
@@ -9082,7 +9095,7 @@ updateTimerHint();
     if (endTs <= startTs) endTs += 86400000;
     const durMin = Math.round((endTs - startTs) / 60000);
     if (durMin <= 0) { preview.textContent = 'End must be after start.'; return; }
-    const hours   = Math.max(1, Math.floor(durMin / 60));
+    const hours   = editHoursFor(f, durMin);
     const segs    = segmentsFor(f.platform, f.players, startTs, hours);
     const rate    = segs[0].rate;
     const revenue = segmentsTotal(segs);
@@ -9196,8 +9209,7 @@ updateTimerHint();
     const timesEdited = (f.date  !== editOriginal.date)
                      || (f.start !== editOriginal.start)
                      || (f.end   !== editOriginal.end);
-    const recordedHours = Math.max(1, Number(state.history[idx].paidHours) || 0);
-    const paidHours = timesEdited ? Math.max(1, Math.floor(durMin / 60)) : recordedHours;
+    const paidHours = editHoursFor(f, durMin);
 
     const segs     = segmentsFor(f.platform, f.players, startTs, paidHours);
     const rate     = segs[0].rate;
@@ -9444,7 +9456,7 @@ updateTimerHint();
     const durMin = Math.round((endTs - startTs) / 60000);
     if (durMin <= 0) { preview.textContent = 'End time must be after start time.'; return; }
 
-    const hours   = Math.max(1, Math.floor(durMin / 60));
+    const hours   = durMin <= 35 ? 0.5 : Math.max(1, Math.floor(durMin / 60));
     const segs    = segmentsFor(qaPlatformVal, players, startTs, hours);
     const rate    = segs[0].rate;
     const revenue = segmentsTotal(segs);
@@ -9556,7 +9568,7 @@ updateTimerHint();
     const durMin    = Math.round((endTs - startTs) / 60000);
     if (durMin <= 0) { alert('End time must be after start time.'); return; }
 
-    const paidHours = Math.max(1, Math.floor(durMin / 60));
+    const paidHours = durMin <= 35 ? 0.5 : Math.max(1, Math.floor(durMin / 60));
     const segs      = segmentsFor(qaPlatformVal, players, startTs, paidHours);
     const rate      = segs[0].rate;
     const revenue   = segmentsTotal(segs);

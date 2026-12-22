@@ -2741,6 +2741,13 @@ function editPayment(id){
           live.pay_method   = (cash === 0 && onl === 0) ? null : onl === 0 ? "cash" : cash === 0 ? "online" : "split";
           live.cash_amount   = (cash === 0 && onl === 0) ? null : cash;
           live.online_amount = (cash === 0 && onl === 0) ? null : onl;
+          // Snacks on a finished session's bill: the server moved the money on
+          // the session's own record, and this row keeps only the label, so
+          // the same rupees are never counted in two places.
+          if(live.gz_session_id && live.settled_at && (cash > 0 || onl > 0)){
+            live.cash_amount = null; live.online_amount = null;
+            said += " \u00b7 session bill updated too";
+          }
         }
         save(); closeSheet(); render();
         toast(said);

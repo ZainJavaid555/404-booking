@@ -6977,7 +6977,11 @@ function buildSessionCard(s) {
     const gaming = sessionRevenue(s);
     const bill = gaming + snacks;
     const adv = Math.max(0, Math.min(Math.round(Number(s.advance) || 0), bill));   // paid online when booking
-    const counter = paidAtCounter(s), pre = Math.round(counter.cash + counter.online);
+    // A COPY of what was paid before this moment. recordPay() below adds the
+    // final payment to the live ledger; reading the live one afterwards counted
+    // that last payment twice in the saved cash/online amounts.
+    const paidBefore = paidAtCounter(s), counter = { cash: Number(paidBefore.cash) || 0, online: Number(paidBefore.online) || 0 };
+    const pre = Math.round(counter.cash + counter.online);
     const due = Math.max(0, Math.round(bill - adv - pre));
     const parts = [];
     if (snacks) parts.push('Gaming ' + formatMoney(gaming) + '  +  Snacks ' + formatMoney(snacks));

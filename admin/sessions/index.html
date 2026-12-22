@@ -4966,6 +4966,7 @@ function persistNow(){
 
 /* ---------- reads ---------- */
 let historyFrom = 0;          // oldest business-day start we have loaded
+let snackTabsLoaded = false;  // true once the snack totals have really arrived
 let snackTabs = {};           // session id -> { items, amount } owed for snacks
 let snackLines = {};          // session id -> the item names, for the bill
 let counterSales = [];        // snack sales made at the counter, no session attached
@@ -5033,7 +5034,7 @@ async function loadSnackTabs(){
         openAmount: Number(t.open_amount) || 0,
       };
     });
-    snackTabs = next;
+    snackTabs = next; snackTabsLoaded = true;
     await loadSnackLines();
   }catch(e){ console.warn('snack tabs unavailable:', e); }
 }
@@ -6520,6 +6521,7 @@ document.addEventListener('click', e => {
 const payLedger = {};                       // session id -> { cash, online } taken at the counter so far
 function paidAtCounter(s){ return payLedger[s && s.id] || { cash:0, online:0 }; }
 function sessionPaidTotal(s){ const p = paidAtCounter(s); return Math.max(0, Math.round(Number(s.advance) || 0)) + p.cash + p.online; }
+let payEpoch = 0;                                                      // goes up every time this device records a payment
 let ledgerTried = false; let ledgerOk = false;                        // false until the payments list has really loaded
 const PAY_RETRY_KEY = 'gz_pay_retry';
 function payRetryList(){ try { return JSON.parse(localStorage.getItem(PAY_RETRY_KEY) || '[]'); } catch (e) { return []; } }
@@ -6535,13 +6537,27 @@ async function flushPayRetry(){
 async function loadPayLedger(){
   if (!sb || !sbUser) return false;
   try { await flushPayRetry(); } catch (e) {}
-  const ids = state.sessions.map(x => x.id);
-  if (!ids.length) { Object.keys(payLedger).forEach(k => delete payLedger[k]); ledgerOk = true; return true; }
+  /* A payment taken on THIS device while the list was being fetched must not
+     be wiped by the older answer. That used to happen to a session's first
+     payment: the card then said the money was still owed, and it could be
+     collected a second time. Two guards: the fetch is repeated if a payment was
+     recorded meanwhile, and a session the fetch did not ask about (it was only
+     just started) keeps what this device knows. */
+  const keepLocal = asked => { const keep = {}; Object.keys(payLedger).forEach(k => {
+    if (!asked.includes(k) && (state.sessions.some(x => x.id === k) || (prepaidStart && prepaidStart.id === k))) keep[k] = payLedger[k]; }); return keep; };
+  let ids = state.sessions.map(x => x.id);
+  if (!ids.length) { const keep = keepLocal(ids); Object.keys(payLedger).forEach(k => delete payLedger[k]); Object.assign(payLedger, keep); ledgerOk = true; return true; }
   try {
-    const r = await sb.from('gz_session_payments').select('session_id,cash,online').in('session_id', ids);
-    if (r.error) throw r.error;
+    let r, tries = 0, epoch;
+    do {
+      epoch = payEpoch; ids = state.sessions.map(x => x.id);
+      r = await sb.from('gz_session_payments').select('session_id,cash,online').in('session_id', ids);
+      if (r.error) throw r.error;
+    } while (epoch !== payEpoch && ++tries < 4);
+    const keep = keepLocal(ids);
     Object.keys(payLedger).forEach(k => delete payLedger[k]);
     (r.data || []).forEach(x => { const p = payLedger[x.session_id] || (payLedger[x.session_id] = { cash:0, online:0 }); p.cash += Number(x.cash) || 0; p.online += Number(x.online) || 0; });
+    Object.keys(keep).forEach(k => { if (!payLedger[k]) payLedger[k] = keep[k]; });
     ledgerOk = true;
     state.sessions.forEach(x => { const c = sessionsGrid.querySelector(`.session-card[data-id="${x.id}"]`); if (c) refreshSessionCard(c, x); });
     return true;
@@ -6567,6 +6583,7 @@ async function recordPay(sessionId, kind, cash, online, later){
   if (r.error) { alert('The payment could not be recorded (' + (r.error.message || r.error) + '). Check the internet and try again. Nothing has been changed.'); return false; }
   const p = payLedger[sessionId] || (payLedger[sessionId] = { cash:0, online:0 });
   p.cash += row.cash; p.online += row.online;
+  payEpoch++;
   return true;
 }
 /* Ask for the money, record it, and only then say yes. False = do not go ahead. */
@@ -6945,7 +6962,12 @@ function buildSessionCard(s) {
 
   card.querySelector('[data-r="paid"]').addEventListener('click', async e => {
     if (!e.target.closest('[data-action="collect"]')) return;
+    // Ask the server what has been paid before asking the customer for money:
+    // this device's copy can be a few seconds behind.
+    await Promise.all([ loadPayLedger(), loadSnackTabs().catch(() => null) ]);
+    if (!(s = liveSession(s.id))) { rerenderActiveView(); return; }
     const owed = Math.round(sessionRevenue(s) + snackTotal(s.id) - sessionPaidTotal(s));
+    if (owed <= 0) { refreshSessionCard(card, s); showToast('Nothing is owed on this session'); return; }
     if (await collectFirst(s.id, owed, 'balance', 'Collect \u2014 ' + (s.players[0]?.name || ''), 'Money still owed on this session')) { if ((s = liveSession(s.id))) refreshSessionCard(card, s); }
   });
   // A booked session nobody came for: free the machine, keep the advance, record nothing else.
@@ -7993,6 +8015,12 @@ function renderRevenue() {
             ${extra ? `<span class="rev-extra">${extra}</span>` : ''}
             ${s.voided ? `<span class="rev-extra">Voided${s.voidedBy ? ' by ' + escapeHtml(s.voidedBy) : ''}${s.voidReason ? ' · ' + escapeHtml(s.voidReason) : ''}</span>` : ''}
             ${(!s.isActive && !s.voided) ? `<span class="rev-extra">${s.payMethod === 'split' ? (s.cashAmount == null ? '💵📱 split — amounts not recorded, edit to set them' : '💵📱 ' + formatMoney(Number(s.cashAmount)||0) + ' cash + ' + formatMoney(Number(s.onlineAmount)||0) + ' online') : s.payMethod === 'cash' ? '💵 Cash' : s.payMethod === 'online' ? '📱 Online' : '⚠ payment not recorded'}</span>` : ''}
+            ${(() => {
+              // The money on record must equal the bill. If it does not, say so loudly.
+              if (s.isActive || s.voided || !snackTabsLoaded || (s.cashAmount == null && s.onlineAmount == null)) return '';
+              const got = Math.round((Number(s.cashAmount)||0) + (Number(s.onlineAmount)||0)), bill = Math.round((Number(s.revenue)||0) + (Number(s.snacks)||0));
+              return got === bill ? '' : `<span class="rev-extra" style="color:#b91c1c;font-weight:700">\u26A0 Cash + online is ${formatMoney(got)} but the bill is ${formatMoney(bill)} \u2014 an owner should check and correct this</span>`;
+            })()}
             ${(s.edits && s.edits.length && !s.voided) ? (() => {
               const last = s.edits[s.edits.length - 1];
               const what = (last.changes || []).map(c => `${c.field} ${c.from} \u2192 ${c.to}`).join(' \u00b7 ');
@@ -9035,7 +9063,7 @@ updateTimerHint();
   }
   function editBillTotal(){
     const h = state.history.find(x => x.id === document.getElementById('editEntryId').value);
-    const snacks = h ? (Number(h.snacks) || 0) : 0;
+    const snacks = h ? snackEverTotal(h.id) : 0;   // the tab, straight from the snack records
     const f = getFields();
     if (!f.date || !f.start || !f.end) return (h ? Number(h.revenue)||0 : 0) + snacks;
     const [y, m, d] = f.date.split('-').map(Number);
@@ -9121,6 +9149,8 @@ updateTimerHint();
     if (!h) return;
 
     document.getElementById('editEntryId').value = id;
+    // make sure the snack tab on this bill is the latest before any amounts are worked out
+    loadSnackTabs().then(() => { try { syncEditSplit(); } catch (e) {} }).catch(() => {});
 
     const startD = new Date(h.startTime);
     const endD   = new Date(h.endTime);
@@ -9229,7 +9259,7 @@ updateTimerHint();
                     cashAmount:'Cash taken', onlineAmount:'Online taken' };
     // Cash and Online are stated for every method, not just a split, so the
     // amounts can never be left over from a previous answer.
-    const bill = revenue + (Number(prev.snacks) || 0);
+    const bill = revenue + snackEverTotal(prev.id);   // gaming plus the snack tab: the whole bill
     const payAmt = f.pay === 'split'  ? { cash: payCash, online: payOnline }
                  : f.pay === 'cash'   ? { cash: bill,    online: 0 }
                  : f.pay === 'online' ? { cash: 0,       online: bill }

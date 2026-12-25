@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 400">
+<defs>
+<linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0b2545"/><stop offset="1" stop-color="#1d6fa5"/></linearGradient>
+<linearGradient id="grass" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2f9e44"/><stop offset="1" stop-color="#14532d"/></linearGradient>
+<linearGradient id="pitch" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d9c48f"/><stop offset="1" stop-color="#b89b5e"/></linearGradient>
+<radialGradient id="ball" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#ef4444"/><stop offset="1" stop-color="#7f1d1d"/></radialGradient>
+</defs>
+<rect width="300" height="400" fill="url(#sky)"/>
+<g fill="#fff" opacity=".85"><circle cx="40" cy="60" r="5"/><circle cx="58" cy="60" r="5"/><circle cx="76" cy="60" r="5"/><circle cx="224" cy="60" r="5"/><circle cx="242" cy="60" r="5"/><circle cx="260" cy="60" r="5"/></g>
+<g stroke="#cbd5e1" stroke-width="3"><line x1="58" y1="64" x2="58" y2="170"/><line x1="242" y1="64" x2="242" y2="170"/></g>
+<ellipse cx="150" cy="330" rx="230" ry="170" fill="url(#grass)"/>
+<polygon points="118,170 182,170 214,400 86,400" fill="url(#pitch)"/>
+<g stroke="#fff" stroke-width="3"><line x1="110" y1="222" x2="190" y2="222"/><line x1="92" y1="356" x2="208" y2="356"/></g>
+<g fill="#fef3c7" stroke="#92400e" stroke-width="1.5"><rect x="136" y="176" width="5" height="44"/><rect x="147.500" y="176" width="5" height="44"/><rect x="159" y="176" width="5" height="44"/></g>
+<rect x="134" y="173" width="32" height="4" rx="2" fill="#92400e"/>
+<circle cx="196" cy="286" r="24" fill="url(#ball)"/>
+<path d="M178 272 Q196 286 214 300" stroke="#fde68a" stroke-width="3" fill="none"/>
+<path d="M176 277 Q194 291 211 305" stroke="#fde68a" stroke-width="1.2" fill="none" stroke-dasharray="3 3"/>
+<text x="150" y="118" text-anchor="middle" font-family="Arial Black,Arial,Helvetica,sans-serif" font-weight="900" font-size="44" fill="#fff" stroke="#14532d" stroke-width="3" paint-order="stroke">CRICKET</text>
+<text x="150" y="390" text-anchor="middle" font-family="Arial Black,Arial,Helvetica,sans-serif" font-weight="900" font-size="40" fill="#fff" stroke="#14532d" stroke-width="3" paint-order="stroke">26</text>
+</svg>

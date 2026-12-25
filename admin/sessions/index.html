@@ -8470,8 +8470,10 @@ function renderPlayerCharts(platCounts, platTotal, platPct, allGames, allSession
       const u = use[id] || (use[id] = { hours: 0, sessions: 0 }); u.hours += h; u.sessions++; };
     state.history.forEach(h => { if (!h.voided) add(h.machineId, h.endTime - h.startTime); });
     state.sessions.forEach(x => add(x.machineId, Date.now() - x.startTime));
-    try { (link.machines || []).forEach(m => { if (!use[m.id]) use[m.id] = { hours: 0, sessions: 0 }; }); } catch (e) {}
-    const rows = Object.entries(use).sort((a, b) => b[1].hours - a[1].hours);
+    // PS5 machines only: the PS4 and the Xbox are not shown here.
+    const notPs5 = new Set(['PS4', 'XBOX']);
+    try { (link.machines || []).forEach(m => { if (m.platform !== 'ps5') notPs5.add(m.id); else if (!use[m.id]) use[m.id] = { hours: 0, sessions: 0 }; }); } catch (e) {}
+    const rows = Object.entries(use).filter(([id]) => !notPs5.has(id)).sort((a, b) => b[1].hours - a[1].hours);
     const top = Math.max(1, ...rows.map(r => r[1].hours));
     platVis.innerHTML = rows.length ? rows.map(([id, u]) => `
       <div style="display:grid;grid-template-columns:52px 1fr auto;gap:10px;align-items:center;margin-bottom:9px">

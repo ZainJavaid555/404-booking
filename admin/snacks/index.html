@@ -966,7 +966,21 @@ function mergeSales(rows, fromISO){
 }
 
 /* History is only downloaded when a report period asks for it. */
-const FETCH_CAP = 5000;
+const FETCH_CAP = 500000;
+/* The database hands back at most 1,000 rows per request, whatever limit is
+   asked for. Anything that can grow past that is fetched page by page, or the
+   totals quietly stop at the newest 1,000. `make` builds a fresh query each time. */
+async function fetchAllRows(make){
+  const out = [];
+  for (let from = 0; from < 500000; from += 1000) {
+    const { data, error } = await make().range(from, from + 999);
+    if (error) return { data: null, error };
+    out.push(...(data || []));
+    if (!data || data.length < 1000) break;
+  }
+  return { data: out, error: null };
+}
+
 let fetched = {};        // period -> time it was last loaded
 let loadingPeriod = false;
 let periodTruncated = false;
@@ -982,9 +996,11 @@ async function fetchPeriod(p, force){
   fetched[p] = Date.now();
   loadingPeriod = true; render();
   try{
-    let q = sb.from("sales").select("*").order("created_at",{ascending:false}).limit(FETCH_CAP);
-    if(p !== "all") q = q.gte("created_at", periodStart(p).toISOString());
-    const { data, error } = await q;
+    const { data, error } = await fetchAllRows(() => {
+      let q = sb.from("sales").select("*").order("created_at",{ascending:false}).order("id");
+      if(p !== "all") q = q.gte("created_at", periodStart(p).toISOString());
+      return q;
+    });
     if(error) throw error;
     periodTruncated = Array.isArray(data) && data.length >= FETCH_CAP;
     if(Array.isArray(data)){
@@ -1669,8 +1685,8 @@ async function stockItemSheet(id){
     try{
       if(sb && online && lots.length){
         const from = new Date(lots[lots.length-1].at).getTime();
-        const r = await sb.from("sales").select("lines,voided,created_at")
-          .gte("created_at", new Date(from).toISOString()).limit(5000);
+        const r = await fetchAllRows(() => sb.from("sales").select("lines,voided,created_at")
+          .gte("created_at", new Date(from).toISOString()).order("created_at").order("id"));
         if(r.error) throw r.error;
         byLot = lots.map(()=>({sold:0, took:0, made:0}));
         (r.data||[]).filter(x=>!x.voided).forEach(x=>{
@@ -2615,11 +2631,10 @@ let stockLogFrom = null;    // how far back we have fetched
 async function loadStockLog(fromMs){
   if(!sb || !isOwner()) return;
   try{
-    const r = await sb.from("stock_log")
+    const r = await fetchAllRows(() => sb.from("stock_log")
       .select("id,item_id,delta,unit_cost,kind,note,at")
       .gte("at", new Date(Math.max(0, fromMs)).toISOString())
-      .order("at", {ascending:false})
-      .limit(2000);
+      .order("at", {ascending:false}).order("id"));
     if(r.error) throw r.error;
     stockLog = r.data || [];
     stockLogFrom = fromMs;

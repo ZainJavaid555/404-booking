@@ -4557,7 +4557,7 @@ function segmentsSummary(segs){
     if (last && last.rate === r) last.hours += Number(sg.hours) || 1;
     else compact.push({ rate: r, hours: Number(sg.hours) || 1 });
   });
-  return compact.map(x => `${x.hours} hr \u00d7 ${formatMoney(x.rate)}`).join(' + ');
+  return compact.map(x => x.hours === 0.5 ? `half of ${formatMoney(x.rate)}/hr` : `${x.hours} hr \u00d7 ${formatMoney(x.rate)}`).join(' + ');
 }
 
 function pricingBreakdown(platform, playerCount = 1, atTime = new Date()) {
@@ -9058,6 +9058,7 @@ updateTimerHint();
     const rec = Number(h && h.paidHours) > 0 ? Number(h.paidHours) : 1;
     const timesEdited = (f.date !== editOriginal.date) || (f.start !== editOriginal.start) || (f.end !== editOriginal.end);
     if (!timesEdited) return rec;
+    if (durMin <= 35) return 0.5;                 // the times now say half an hour: charge half an hour
     if (rec < 1 && durMin < 60) return rec;
     return Math.max(1, Math.floor(durMin / 60));
   }

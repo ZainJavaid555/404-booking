@@ -3624,7 +3624,8 @@ html.embedded .tabs .tab{flex:1 0 auto;white-space:nowrap;justify-content:center
 </label>
 </div>
 </div>
-<div class="field">
+<!-- PS5 only: the platform picker is hidden and every new session is a PS5 session. -->
+<div class="field" hidden style="display:none">
 <label class="label">Platform</label>
 <div class="radio-group platform-group" id="platformChoice">
 <label class="radio-option selected" data-value="ps5">
@@ -3770,7 +3771,7 @@ html.embedded .tabs .tab{flex:1 0 auto;white-space:nowrap;justify-content:center
 <!-- CHARTS ROW -->
 <div class="pl-charts-row" id="plChartsRow" style="display:none">
 <div class="pl-chart-card">
-<div class="pl-chart-title">Sessions by Platform</div>
+<div class="pl-chart-title">Machine usage — hours played</div>
 <div class="pl-platform-visual" id="plPlatVisual"></div>
 </div>
 <div class="pl-chart-card">
@@ -4084,8 +4085,8 @@ html.embedded .tabs .tab{flex:1 0 auto;white-space:nowrap;justify-content:center
 <input class="input mono" id="qaEnd" type="time"/>
 </div>
 </div>
-<div style="display:grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 14px;">
-<div class="field" style="margin-bottom:0">
+<div style="display:grid; grid-template-columns: 1fr; gap: 12px; margin-bottom: 14px;">
+<div class="field" hidden style="display:none">
 <label class="label">Platform</label>
 <div class="radio-group platform-group" id="qaPlatform" style="padding:4px; gap:4px;">
 <label class="radio-option selected" data-value="ps5" style="padding:8px 12px; font-size:13px;">
@@ -4623,7 +4624,8 @@ function rowToHistory(r){
            payMethod:r.pay_method||null,
            cashAmount:r.cash_amount==null?null:num(r.cash_amount),
            onlineAmount:r.online_amount==null?null:num(r.online_amount),
-           edits:r.edits||[], voided:!!r.voided, voidReason:r.void_reason, voidedBy:r.voided_by, voidedAt:r.voided_at };
+           edits:r.edits||[], voided:!!r.voided, voidReason:r.void_reason, voidedBy:r.voided_by, voidedAt:r.voided_at,
+           machineId:r.machine_id||null };   // read only: which machine it was played on
 }
 function historyToRow(h){
   return { id:h.id, platform:h.platform||'ps5', game:h.game||'',
@@ -8460,28 +8462,25 @@ function renderPlayerCharts(platCounts, platTotal, platPct, allGames, allSession
   // Platform donut-like bar chart
   const platVis = document.getElementById('plPlatVisual');
   if (platVis) {
-    // xbox was added to platCounts but not to these two maps, so an Xbox
-    // session rendered a transparent segment and a legend row reading
-    // literally "undefined".
-    const PLAT_COLORS = { ps5: '#0070d1', ps4: '#7c3aed', pc: '#0891b2', xbox: '#107c10' };
-    const PLAT_NAMES = { ps5: 'PS5', ps4: 'PS4', pc: 'PC', xbox: 'Xbox' };
-    platVis.innerHTML = `
-      <div class="pl-plat-bar">
-        ${Object.entries(platCounts).filter(([,v])=>v).map(([k,v])=>`
-          <div class="pl-plat-seg" style="width:${platPct(k)}%;background:${PLAT_COLORS[k]}" title="${PLAT_NAMES[k]}: ${v}"></div>
-        `).join('')}
-      </div>
-      <div class="pl-plat-legend">
-        ${Object.entries(platCounts).filter(([,v])=>v).map(([k,v])=>`
-          <div class="pl-plat-item">
-            <span class="pl-plat-dot" style="background:${PLAT_COLORS[k]}"></span>
-            <span class="pl-plat-name">${PLAT_NAMES[k]}</span>
-            <span class="pl-plat-pct">${platPct(k)}%</span>
-            <span class="pl-plat-count">(${v})</span>
-          </div>
-        `).join('')}
-      </div>
-    `;
+    // Hours each machine has actually run, so the owner knows which one is
+    // due a service. Time on the clock (start to end), not hours paid for.
+    const use = {}; let unknown = 0;
+    const add = (id, ms) => { const h = Math.min(24, Math.max(0, ms / 3600000));
+      if (!id) { unknown++; return; }
+      const u = use[id] || (use[id] = { hours: 0, sessions: 0 }); u.hours += h; u.sessions++; };
+    state.history.forEach(h => { if (!h.voided) add(h.machineId, h.endTime - h.startTime); });
+    state.sessions.forEach(x => add(x.machineId, Date.now() - x.startTime));
+    try { (link.machines || []).forEach(m => { if (!use[m.id]) use[m.id] = { hours: 0, sessions: 0 }; }); } catch (e) {}
+    const rows = Object.entries(use).sort((a, b) => b[1].hours - a[1].hours);
+    const top = Math.max(1, ...rows.map(r => r[1].hours));
+    platVis.innerHTML = rows.length ? rows.map(([id, u]) => `
+      <div style="display:grid;grid-template-columns:52px 1fr auto;gap:10px;align-items:center;margin-bottom:9px">
+        <b style="font-size:13.5px">${escapeHtml(id)}</b>
+        <div style="height:9px;border-radius:99px;background:rgba(15,23,42,.08);overflow:hidden"><div style="height:100%;width:${Math.round(u.hours / top * 100)}%;border-radius:99px;background:linear-gradient(90deg,#0891b2,#67e8f9)"></div></div>
+        <span style="font-size:12.5px;white-space:nowrap"><b>${Math.round(u.hours)} hr</b> <span style="color:var(--text-faint)">\u00b7 ${u.sessions} sessions</span></span>
+      </div>`).join('')
+      + `<div style="font-size:11.5px;color:var(--text-faint);margin-top:6px">Counted from 5 Dec 2026, when the machine began to be recorded${unknown ? ' \u00b7 ' + unknown + ' earlier sessions have no machine' : ''}.</div>`
+      : '<div style="font-size:12.5px;color:var(--text-dim)">No machine hours recorded yet.</div>';
   }
 
   // Top 5 games bar chart

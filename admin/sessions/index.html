@@ -5047,6 +5047,58 @@ async function loadSnackTabs(){
   }catch(e){ console.warn('snack tabs unavailable:', e); }
 }
 
+/* The light version, for the routine refresh: only the sessions running right
+   now. The full list above covers every session there has ever been, and
+   re-reading that twice a minute on every device was most of the data this
+   site used. Everything about finished sessions is kept as it was loaded. */
+async function loadSnackTabsLive(){
+  if(!sb || !sbUser) return;
+  if(!snackTabsLoaded) return loadSnackTabs();          // first time: the full list
+  const ids = state.sessions.map(x => x.id);
+  if(!ids.length) return;
+  try{
+    const { data, error } = await sb.from('sales')
+      .select('gz_session_id,lines,total,voided,settled_at').in('gz_session_id', ids);
+    if(error) throw error;
+    const tabs = {}, byId = {};
+    (data || []).filter(r => !r.voided).forEach(r => {
+      const t = tabs[r.gz_session_id] || (tabs[r.gz_session_id] = { items:0, amount:0, openItems:0, openAmount:0 });
+      const amt = Number(r.total) || 0;
+      t.items++; t.amount += amt;
+      if(!r.settled_at){ t.openItems++; t.openAmount += amt; }
+      const bucket = byId[r.gz_session_id] || (byId[r.gz_session_id] = {});
+      (r.lines || []).forEach(l => {
+        const k = l.name || 'item';
+        const b = bucket[k] || (bucket[k] = { qty:0, amount:0 });
+        const qty = Number(l.qty) || 0;
+        b.qty += qty; b.amount += qty * (Number(l.price) || 0);
+      });
+    });
+    ids.forEach(id => {
+      if(tabs[id]) snackTabs[id] = tabs[id]; else delete snackTabs[id];
+      if(byId[id]) snackLines[id] = Object.entries(byId[id]).sort((a,b) => b[1].amount - a[1].amount).map(([name,v]) => ({ name, qty:v.qty, amount:v.amount }));
+      else delete snackLines[id];
+    });
+  }catch(e){ console.warn('snack tabs (live) unavailable:', e); }
+}
+/* One snack sale changed. Read just that sale instead of every sale again. */
+async function onSaleChange(p){
+  try{
+    const row = (p && p.new && p.new.id) ? p.new : null;
+    if(!row){ await Promise.all([loadSnackTabs(), loadCounterSales(historyFrom)]); return; }      // a delete: rare, do it the full way
+    const sid = row.gz_session_id;
+    if(sid){
+      if(state.sessions.some(x => x.id === sid)) await loadSnackTabsLive();
+      else await loadSnackTabs();                        // a finished session's tab changed: rare
+    }else{
+      const r = await sb.from('sales').select('id,created_at,lines,total,pay_method,voided,staff,gz_session_id,backdated,entered_at,cash_amount,online_amount').eq('id', row.id).maybeSingle();
+      if(r.error || !r.data){ await loadCounterSales(historyFrom); return; }
+      counterSales = counterSales.filter(x => x.id !== r.data.id);
+      if(!r.data.voided && new Date(r.data.created_at).getTime() >= historyFrom) counterSales.unshift(r.data);
+    }
+  }catch(e){ console.warn('sale change not applied, reloading', e); try{ await Promise.all([loadSnackTabs(), loadCounterSales(historyFrom)]); }catch(e2){} }
+}
+
 /* What was actually bought, per session. One query covers every session, and
    the same item bought on two trips to the counter is added up rather than
    listed twice. */
@@ -5311,8 +5363,8 @@ function subscribeRealtime(){
       .on('postgres_changes', { event:'*', schema:'public', table:'gz_players'  }, onPlayerChange)
       .on('postgres_changes', { event:'*', schema:'public', table:'gz_settings' }, onSettingsChange)
       // A snack added on the other app changes what this session owes.
-      .on('postgres_changes', { event:'*', schema:'public', table:'sales' }, () => {
-        Promise.all([loadSnackTabs(), loadCounterSales(historyFrom)]).then(() => rerenderActiveView());
+      .on('postgres_changes', { event:'*', schema:'public', table:'sales' }, p => {
+        onSaleChange(p).then(() => rerenderActiveView());
       });
     // Assigned BEFORE subscribing, so the status callback always sees the
     // channel it belongs to — never the previous one, never null.
@@ -5349,8 +5401,13 @@ function subscribeRealtime(){
    history is not re-read, so this costs almost nothing. */
 setInterval(() => {
   if (!sbUser || document.visibilityState !== 'visible') return;
-  if (!realtimeAlive() && !rtRetry) { setCloudStatus('syncing', 'Reconnecting…'); subscribeRealtime(); }
-  if (!cloud.loading && !cloud.pushing) refreshOnReturn();
+  const alive = realtimeAlive();
+  if (!alive && !rtRetry) { setCloudStatus('syncing', 'Reconnecting…'); subscribeRealtime(); }
+  // Changes are pushed to this page the moment they happen. While that live
+  // link is up, the safety re-read runs once a minute; if the link is down it
+  // goes back to every 30 seconds, as before.
+  if (alive && Date.now() - lastRefreshAt < 58000) return;
+  if (!cloud.loading && !cloud.pushing) refreshOnReturn(true);
 }, 30000);
 
 /* Each handler touches ONE record. A change on another device can no longer
@@ -5467,8 +5524,10 @@ function rerenderActiveView(){
 /* Coming back to the tab re-reads only the live bits — running sessions and
    the rates. Reloading the whole history on every screen wake is what would
    eat the monthly bandwidth allowance. */
-async function refreshOnReturn(){
+let lastRefreshAt = 0;                       // when the live sessions were last re-read
+async function refreshOnReturn(routine){
   if (!sbUser || cloud.loading || cloud.pushing) return;
+  lastRefreshAt = Date.now();
   // Waking up after a sleep: the socket is usually dead by now. Rejoin it
   // rather than trusting a green dot from before the lid was closed.
   if (!realtimeAlive() && !rtRetry) subscribeRealtime();
@@ -5477,7 +5536,10 @@ async function refreshOnReturn(){
   // copies run and a slow one can overwrite a session ended in between.
   cloud.loading = true;
   try {
-    const [sessRes] = await Promise.all([ loadSessions(), loadSettings(), loadSnackTabs() ]);
+    // A routine check re-reads the running sessions and their snacks only.
+    // Settings arrive live when they change; they are re-read on coming back to the page.
+    const [sessRes] = await Promise.all([ loadSessions(), routine ? null : loadSettings(), loadSnackTabsLive() ]);
+    if (!routine) { try { loadPayLedger(); loadMachinesAndBookings(); } catch (e) {} }
     mirror.sessions = new Map(state.sessions.map(x => [x.id, JSON.stringify(sessionToRow(x))]));
     mirror.settings = JSON.stringify(state.settings);
     applyOutboxLocally();               // anything ended or added meanwhile stays
@@ -6630,7 +6692,16 @@ async function refundFirst(s, amount, title){
     clearInterval(t);
     await loadPayLedger();
     try { sb.channel('gz-pay').on('postgres_changes', { event:'*', schema:'public', table:'gz_session_payments' }, loadPayLedger).subscribe(); } catch (e) {}
-    setInterval(loadPayLedger, 20000);
+    // Payments are pushed live (above). The timed re-read is only a safety net:
+    // every 2 minutes while the live link is up, every 20 seconds if it is down,
+    // and not at all while the page is in the background.
+    let lastLedger = Date.now();
+    setInterval(() => {
+      if (document.visibilityState !== 'visible') return;
+      const alive = (typeof realtimeAlive === 'function') && realtimeAlive();
+      if (alive && Date.now() - lastLedger < 118000) return;
+      lastLedger = Date.now(); loadPayLedger();
+    }, 20000);
   }, 1200);
 })();
 (function linkBoot(){
@@ -6644,7 +6715,15 @@ async function refundFirst(s, amount, title){
         .on('postgres_changes', { event:'*', schema:'public', table:'gz_machines' }, loadMachinesAndBookings)
         .subscribe();
     } catch (e) { console.warn('booking updates not live', e); }
-    setInterval(loadMachinesAndBookings, 60000);
+    // Bookings and machines are pushed live too: re-read every 5 minutes while
+    // the live link is up, every minute if it is down, never in the background.
+    let lastLink = Date.now();
+    setInterval(() => {
+      if (document.visibilityState !== 'visible') return;
+      const alive = (typeof realtimeAlive === 'function') && realtimeAlive();
+      if (alive && Date.now() - lastLink < 298000) return;
+      lastLink = Date.now(); loadMachinesAndBookings();
+    }, 60000);
   }, 1000);
 })();
 
@@ -6985,7 +7064,7 @@ function buildSessionCard(s) {
     if (!e.target.closest('[data-action="collect"]')) return;
     // Ask the server what has been paid before asking the customer for money:
     // this device's copy can be a few seconds behind.
-    await Promise.all([ loadPayLedger(), loadSnackTabs().catch(() => null) ]);
+    await Promise.all([ loadPayLedger(), loadSnackTabsLive().catch(() => null) ]);
     if (!(s = liveSession(s.id))) { rerenderActiveView(); return; }
     const owed = Math.round(sessionRevenue(s) + snackTotal(s.id) - sessionPaidTotal(s));
     if (owed <= 0) { refreshSessionCard(card, s); showToast('Nothing is owed on this session'); return; }
@@ -7016,7 +7095,7 @@ function buildSessionCard(s) {
   async function endFlow(){
     stopEndBeep();
     // the latest payments and snacks, including anything taken on another device
-    const [ledgerFresh] = await Promise.all([ loadPayLedger(), loadSnackTabs().catch(() => null) ]);
+    const [ledgerFresh] = await Promise.all([ loadPayLedger(), loadSnackTabsLive().catch(() => null) ]);
     if (!(s = liveSession(s.id))) { rerenderActiveView(); return; }
     if (!ledgerFresh && !confirm('The internet is down, so the payments taken earlier could not be checked.\n\nThis device knows of ' + formatMoney(sessionPaidTotal(s)) + ' already paid. If the customer paid more than that on another phone, cancel and try again in a moment.\n\nContinue anyway?')) return;
     const snacks = snackTotal(s.id);

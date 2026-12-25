@@ -833,7 +833,7 @@ async function subscribeRealtime(){
     if(channel){ try{ await sb.removeChannel(channel); }catch(e){} channel = null; }
     channel = sb.channel("g404-" + Date.now())      // a fresh name every time
       .on("postgres_changes",{event:"*",schema:"public",table:"items"},()=>pull(true))
-      .on("postgres_changes",{event:"*",schema:"public",table:"sales"},()=>pull(true))
+      .on("postgres_changes",{event:"*",schema:"public",table:"sales"},()=>{ pull(true); loadSessions(); })   // a sale can change a session's tab
       // Live gaming sessions belong to the other app, but this one shows them.
       .on("postgres_changes",{event:"*",schema:"public",table:"gz_sessions"},()=>loadSessions());
     channel.subscribe(st => {
@@ -869,10 +869,15 @@ setInterval(() => {
 }, 1000);
 /* And re-read who is playing every half minute, in case a realtime event was
    missed while the phone was asleep. */
+let lastSessRead = 0;
 setInterval(() => {
   if(document.visibilityState !== "visible") return;
-  if(sb && user && !realtimeAlive() && !rtRetry) subscribeRealtime();
-  loadSessions();
+  const alive = realtimeAlive();
+  if(sb && user && !alive && !rtRetry) subscribeRealtime();
+  // Changes are pushed live; while that link is up this safety re-read runs
+  // every 2 minutes instead of every 30 seconds.
+  if(alive && Date.now() - lastSessRead < 118000) return;
+  lastSessRead = Date.now(); loadSessions();
 }, 30000);
 document.addEventListener("visibilitychange", () => {
   if(document.visibilityState === "visible") loadSessions();

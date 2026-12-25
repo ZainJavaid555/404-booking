@@ -7952,7 +7952,7 @@ function renderRevenue() {
   const noteEl = document.getElementById('revScopeNote');
   if (noteEl) {
     noteEl.innerHTML = snackSum
-      ? `Totals are the full bill: gaming <b>${formatMoney(totalAll - snackSum)}</b> + snacks <b>${formatMoney(snackSum)}</b>. The snacks page already counts that snack money \u2014 do not add the two together.`
+      ? `Totals are everything taken: gaming <b>${formatMoney(totalAll - snackSum - counterMoney(range))}</b> + snacks on session bills <b>${formatMoney(snackSum)}</b>` + (counterMoney(range) ? ` + snacks sold at the counter <b>${formatMoney(counterMoney(range))}</b>` : '') + `. The snacks page already counts that snack money \u2014 do not add the two together.`
       : '';
     noteEl.style.display = snackSum ? '' : 'none';
   }
@@ -8396,6 +8396,8 @@ function renderStats() {
     .filter(x => !x.voided)
     .reduce((s, x) => s + (x.revenue != null ? Number(x.revenue) : sessionRevenue(x)), 0);
 
+  const liveSessions = allSessions.filter(x => !x.voided).length;   // voided sessions are not counted
+
   // Returning players
   const returning = state.players.filter(p => p.visits > 1).length;
 
@@ -8421,7 +8423,7 @@ function renderStats() {
     <div class="pl-stat-card pl-stat-purple">
       <div class="pl-sc-icon">🎮</div>
       <div class="pl-sc-body">
-        <div class="pl-sc-val">${totalSessions}</div>
+        <div class="pl-sc-val">${liveSessions}</div>
         <div class="pl-sc-label">Total Sessions</div>
         <div class="pl-sc-sub">${state.sessions.length} active · ${todaySessions} today</div>
       </div>
@@ -8432,8 +8434,8 @@ function renderStats() {
       <div class="pl-sc-icon">💰</div>
       <div class="pl-sc-body">
         <div class="pl-sc-val">Rs ${totalRev.toLocaleString()}</div>
-        <div class="pl-sc-label">Total Revenue</div>
-        <div class="pl-sc-sub">Avg Rs ${totalSessions ? Math.round(totalRev/totalSessions) : 0} / session</div>
+        <div class="pl-sc-label">Gaming Revenue</div>
+        <div class="pl-sc-sub">Avg Rs ${liveSessions ? Math.round(totalRev/liveSessions) : 0} / session \u00b7 snacks not included</div>
       </div>
       <div class="pl-sc-bar-wrap"><div class="pl-sc-bar" style="width:75%;background:rgba(34,197,94,0.3)"></div></div>
     </div>

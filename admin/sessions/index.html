@@ -4649,11 +4649,15 @@ function rowToPlayer(r){
 /* ---------- game counts are derived, so nothing has to sync them ---------- */
 function recomputeGames(){
   const g = {};
-  const bump = name => {
-    if (!name) return;
-    const k = String(name).toLowerCase();
-    if (!g[k]) g[k] = { name, count: 0 };
-    g[k].count++; g[k].name = name;
+  // One session can name several games ("FC 26, Tekken 8"): each one counts.
+  // The same game typed two ways ("Gta 6", "FIFA 2026") is counted as one.
+  const SAME = { 'fifa 2026':'FC 26', 'fifa 26':'FC 26', 'fc 26':'FC 26', 'gta 6':'GTA 6', 'gta vi':'GTA 6', 'tekken 8':'Tekken 8' };
+  const bump = raw => {
+    String(raw || '').split(',').map(x => x.trim()).filter(Boolean).forEach(name => {
+      const nice = SAME[name.toLowerCase()] || name, k = nice.toLowerCase();
+      if (!g[k]) g[k] = { name: nice, count: 0 };
+      g[k].count++; if (SAME[name.toLowerCase()]) g[k].name = nice;
+    });
   };
   state.history.forEach(h => { if (!h.voided) bump(h.game); });
   state.sessions.forEach(x => bump(x.game));
@@ -4980,12 +4984,11 @@ async function loadCounterSales(fromMs){
   if(!sb || !sbUser) return;
   try{
     const cols = 'id,created_at,lines,total,pay_method,voided,staff,gz_session_id';
-    const ask = extra => sb.from('sales')
+    const ask = extra => fetchAllRows(() => sb.from('sales')
       .select(cols + extra)
       .is('gz_session_id', null)
       .gte('created_at', new Date(Math.max(0, fromMs)).toISOString())
-      .order('created_at', { ascending:false })
-      .limit(2000);
+      .order('created_at', { ascending:false }).order('id'));
     // Two migrations added optional columns: late entries, and split payments.
     // A build can land before either one has been run, so ask for everything,
     // then fall back a group at a time rather than losing the whole Counter
@@ -5100,19 +5103,32 @@ async function loadSettings(){
   state.settings = { ...defaultSettings, ...v };
   if (!state.settings.pricing) state.settings.pricing = DEFAULT_PRICING;
 }
+/* The database hands back at most 1,000 rows per request, whatever limit is
+   asked for. Anything that can grow past that is fetched page by page, or the
+   totals quietly stop at the newest 1,000. `make` builds a fresh query each time. */
+async function fetchAllRows(make){
+  const out = [];
+  for (let from = 0; from < 500000; from += 1000) {
+    const { data, error } = await make().range(from, from + 999);
+    if (error) return { data: null, error };
+    out.push(...(data || []));
+    if (!data || data.length < 1000) break;
+  }
+  return { data: out, error: null };
+}
 async function loadSessions(){
   const { data, error } = await sb.from('gz_sessions').select('*').order('start_time');
   if (error) throw error;
   state.sessions = (data || []).map(rowToSession);
 }
 async function loadPlayers(){
-  const { data, error } = await sb.from('gz_players').select('*').order('last_visit', { ascending:false }).limit(5000);
+  const { data, error } = await fetchAllRows(() => sb.from('gz_players').select('*').order('last_visit', { ascending:false }).order('key'));
   if (error) throw error;
   state.players = (data || []).map(rowToPlayer);
 }
 async function loadHistoryFrom(fromMs){
-  const { data, error } = await sb.from('gz_history').select('*')
-    .gte('start_time', Math.max(0, fromMs)).order('start_time', { ascending:false }).limit(5000);
+  const { data, error } = await fetchAllRows(() => sb.from('gz_history').select('*')
+    .gte('start_time', Math.max(0, fromMs)).order('start_time', { ascending:false }).order('id'));
   if (error) throw error;
   state.history = (data || []).map(rowToHistory).sort((a,b) => a.startTime - b.startTime);
   historyFrom = Math.max(0, fromMs);
@@ -8280,7 +8296,7 @@ async function busyLoad(weeks){
   const to = bizDayStart(), from = to - weeks * 7 * 86400000;
   const key = weeks + '|' + to;
   if (busy.cache[key]) return busy.cache[key];
-  const r = await sb.from('gz_history').select('start_time,end_time,revenue,voided').gte('start_time', from).lt('start_time', to).order('start_time').limit(10000);
+  const r = await fetchAllRows(() => sb.from('gz_history').select('start_time,end_time,revenue,voided').gte('start_time', from).lt('start_time', to).order('start_time').order('id'));
   if (r.error) throw r.error;
   const HOUR = 3600000, DAY = 86400000, SHIFT = 5 * HOUR - 9 * HOUR;          // Pakistan time, with 9 AM as the start of the day
   const grid = Array.from({ length: 7 }, () => new Array(18).fill(0));       // [weekday][hour of the open day] = machine-hours
